@@ -27,9 +27,9 @@ use height::{
     locomotion_height_wave,
 };
 pub(crate) use ik::{
-    ArmIkState, HandIkTarget, HandSide, HeldWeaponConstraint, HumanoidIkTargets, LegIkDiagnostics,
-    LegIkState, RaisedFootworkState, locomotion_support_weights, measured_ankle_sole_offset_metres,
-    sole_contact_tolerance_metres,
+    ArmIkState, HandIkTarget, HandSide, HeldMount, HeldWeaponConstraint, HumanoidIkTargets,
+    LegIkDiagnostics, LegIkState, RaisedFootworkState, locomotion_support_weights,
+    measured_ankle_sole_offset_metres, sole_contact_tolerance_metres,
 };
 use ik::{
     FootTrackSide, LimbSegments, TwoBoneChain, apply_two_bone_solution, canonical_knee_pole,

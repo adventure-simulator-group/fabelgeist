@@ -4,6 +4,10 @@ use super::*;
 pub(in crate::bot) const ADVANCE: Vec2 = Vec2::Y;
 /// Movement intent away from the bot's facing.
 pub(in crate::bot) const RETREAT: Vec2 = Vec2::NEG_Y;
+/// Movement intent to the right of the bot's facing.
+pub(in crate::bot) const STEP_RIGHT: Vec2 = Vec2::X;
+/// Movement intent to the left of the bot's facing.
+pub(in crate::bot) const STEP_LEFT: Vec2 = Vec2::NEG_X;
 
 pub(in crate::bot) fn initiative_delay_seconds(
     random: &mut CombatRandom,

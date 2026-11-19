@@ -8,6 +8,10 @@
 // engagement.
 // A committed defense costs the initiative, which sends the combatant back to
 // assessing before its next attack.
+//
+// It watches its own incapacitation wheel: winded, it backs off and rests
+// with its guard lowered before returning; badly hurt (fatigue aside), it
+// runs and then yields.
 (root: {
     "ParallelNode": (success: All, failure: Fixed(0), evaluation: Strict),
     "children": [
@@ -35,6 +39,19 @@
                                             // One attack decision per frame,
                                             // in priority order.
                                             { "FallbackNode": (), "children": [
+                                                // Broken (badly hurt, fatigue aside; sooner when its side has no one
+                                                // else still fighting): run, and once clear, give up the fight.
+                                                { "SequenceNode": (), "children": [
+                                                    { "IsBrokenNode": (alone: 0.5, supported: 0.85) },
+                                                    { "FleeNode": (safe_distance_metres: 12.0, longest: (secs: 6, nanos: 0)) },
+                                                    { "YieldNode": () },
+                                                ] },
+                                                // Winded: give ground and rest, guard lowered, then return. It rests
+                                                // again only once it has tired further since.
+                                                { "SequenceNode": (), "children": [
+                                                    { "IsWindedNode": (at_least: 0.4, since_rest: 0.15) },
+                                                    { "CatchBreathNode": (back_off: (secs: 2, nanos: 500000000), rest: (secs: 4, nanos: 0)) },
+                                                ] },
                                                 { "SequenceNode": (), "children": [
                                                     { "CanShootTargetNode": () },
                                                     { "FallbackNode": (), "children": [

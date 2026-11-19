@@ -14,7 +14,8 @@ pub(super) struct MhrMirrorTopology {
     pub(super) pairs: Vec<MirroredJointPair>,
 }
 
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Component, Reflect, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[reflect(Component)]
 pub(crate) struct HumanoidBone {
     pub(crate) owner: Entity,
     pub(crate) role: BoneRole,
@@ -47,7 +48,7 @@ struct SoleAxes {
 pub(in crate::animation) struct SoleAxisCaptured;
 
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Reflect, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum BoneRole {
     Root,
     Pelvis,

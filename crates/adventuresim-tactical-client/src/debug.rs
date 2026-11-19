@@ -4,9 +4,11 @@ use adventuresim_tactical_netcode::{
     prelude::{DebugDumpWorldRequest, DebugGameTimeScaleRequest},
 };
 use bevy::{
+    camera::RenderTarget,
     color::palettes::tailwind,
     prelude::*,
     render::view::screenshot::{Screenshot, save_to_disk},
+    window::WindowRef,
 };
 // Not a wildcard import: `adventuresim_tactical_core::prelude` already
 // exports its own, unrelated `ActionState` (animation-system playback
@@ -26,6 +28,7 @@ impl Plugin for DebugPlugin {
         app.init_resource::<DebugVisualsConfig>()
             .init_resource::<DebugGameSpeed>()
             .init_resource::<DebugDumpWorldTrigger>()
+            .init_resource::<DebugScreenshotTrigger>()
             .register_required_components_with::<Collider, _>(DebugRender::none)
             // Bodies whose colliders live on child entities (ragdolls) would
             // otherwise fall through to Avian's default and draw their axes.
@@ -34,6 +37,8 @@ impl Plugin for DebugPlugin {
             .add_systems(Update, draw_debug_rays)
             .add_systems(Update, draw_camera_rig)
             .add_systems(Update, trigger_debug_dump_from_brp)
+            .add_systems(Update, trigger_screenshot_from_brp)
+            .add_observer(capture_headless_camera_instead_of_window)
             .add_observer(on_hit_performed);
         register_input_mock_types(app);
     }
@@ -95,9 +100,8 @@ struct DebugRay {
 }
 
 #[expect(
-    clippy::too_many_arguments,
     clippy::type_complexity,
-    reason = "the debug Bevy system independently borrows control resources and the exact collider query it visualizes"
+    reason = "the debug Bevy system borrows the exact collider query it visualizes"
 )]
 fn toggle_debug_visuals(
     keyboard: Res<ButtonInput<KeyCode>>,
@@ -106,7 +110,6 @@ fn toggle_debug_visuals(
     mut game_speed: ResMut<DebugGameSpeed>,
     mut virtual_time: ResMut<Time<Virtual>>,
     q_colliders: Query<(Entity, Option<&LimbHitbox>), (With<Collider>, Without<ClientPlayer>)>,
-    headless_target: Option<Res<HeadlessScreenshotTarget>>,
     mut cmd: Commands,
 ) {
     if keyboard.just_pressed(KeyCode::F7) {
@@ -162,7 +165,7 @@ fn toggle_debug_visuals(
     }
 
     if keyboard.just_pressed(KeyCode::F12) {
-        request_screenshot(&mut cmd, headless_target.as_deref());
+        request_screenshot(&mut cmd);
     }
 }
 
@@ -171,7 +174,7 @@ fn toggle_debug_visuals(
 /// `configure_headless_render_target` in `main.rs`, which points the camera
 /// at an off-screen render target instead and publishes it here as
 /// [`HeadlessScreenshotTarget`].
-fn request_screenshot(cmd: &mut Commands, headless_target: Option<&HeadlessScreenshotTarget>) {
+fn request_screenshot(cmd: &mut Commands) {
     let dir = std::path::Path::new("screenshots");
     if let Err(error) = std::fs::create_dir_all(dir) {
         error!(?error, "Failed to create screenshots directory");
@@ -183,12 +186,26 @@ fn request_screenshot(cmd: &mut Commands, headless_target: Option<&HeadlessScree
         .as_millis();
     let path = dir.join(format!("screenshot_{timestamp}.png"));
 
-    let screenshot = match headless_target {
-        Some(target) => Screenshot::image(target.0.clone()),
-        None => Screenshot::primary_window(),
-    };
-    cmd.spawn(screenshot).observe(save_to_disk(path.clone()));
+    cmd.spawn(Screenshot::primary_window())
+        .observe(save_to_disk(path.clone()));
     info!(path = %path.display(), "Requested a screenshot");
+}
+
+/// A headless client has no window: any capture of the primary window, from
+/// F12, BRP or a diagnostic input script, captures the gameplay camera's
+/// render target instead.
+fn capture_headless_camera_instead_of_window(
+    added: On<Add, Screenshot>,
+    mut screenshots: Query<&mut Screenshot>,
+    headless_target: Option<Res<HeadlessScreenshotTarget>>,
+) {
+    let (Some(target), Ok(mut screenshot)) = (headless_target, screenshots.get_mut(added.entity))
+    else {
+        return;
+    };
+    if matches!(screenshot.0, RenderTarget::Window(WindowRef::Primary)) {
+        *screenshot = Screenshot::image(target.0.clone());
+    }
 }
 
 /// Debug-only: a BRP-settable equivalent of the F10 keypress
@@ -207,6 +224,22 @@ fn trigger_debug_dump_from_brp(mut cmd: Commands, mut trigger: ResMut<DebugDumpW
     trigger.0 = false;
     cmd.client_trigger(DebugDumpWorldRequest);
     info!("Debug: requested a server-side world dump via BRP");
+}
+
+/// Debug-only: a BRP-settable equivalent of the F12 keypress, so a headless
+/// client, which has no keyboard, can be asked for a capture of the gameplay
+/// camera. Set to `true` via BRP (`world.insert_resources`); the next frame
+/// requests the screenshot and resets this back to `false`.
+#[derive(Resource, Default, Reflect)]
+#[reflect(Resource)]
+pub(crate) struct DebugScreenshotTrigger(pub(crate) bool);
+
+fn trigger_screenshot_from_brp(mut cmd: Commands, mut trigger: ResMut<DebugScreenshotTrigger>) {
+    if !trigger.0 {
+        return;
+    }
+    trigger.0 = false;
+    request_screenshot(&mut cmd);
 }
 
 fn limb_hitbox_color(body_part: BodyPart) -> Color {

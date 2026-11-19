@@ -28,6 +28,9 @@ pub(super) enum SpawnRecipient {
     Enemy(kisya_edbt::prelude::Behaviour),
 }
 
+/// How far from the scene centre enemies that fight spawn, in metres.
+const ENEMY_SPAWN_DISTANCE_METRES: std::ops::Range<f32> = 15.0..20.0;
+
 impl PreparedPlayerSpawns {
     pub(super) fn prepare(
         players: Vec<ConnectedPlayer>,
@@ -38,6 +41,7 @@ impl PreparedPlayerSpawns {
     ) -> SceneSpawnResult<Self> {
         let mut admitted = Vec::with_capacity(players.len());
         for player in players {
+            let mut engages = false;
             let recipient = if player.mission_side == TacticalMissionSide::Enemy {
                 let tree = if let Some(fixture) = args.enemy_fixture.as_ref() {
                     let enemy = fixture.enemy_named(&player.character.name).ok_or(
@@ -51,6 +55,7 @@ impl PreparedPlayerSpawns {
                 } else {
                     PASSIVE_TREE
                 };
+                engages = tree != PASSIVE_TREE;
                 SpawnRecipient::Enemy(trees.behaviour(tree)?)
             } else {
                 let Some((entity, _)) = loading
@@ -68,10 +73,18 @@ impl PreparedPlayerSpawns {
             let collider = player_collider();
             let mut random = fabelgeist_determinism::StreamId::new("tactical.player-spawn")
                 .rng(player.character.id.into(), &[]);
-            let point = ScenePlanPoint::try_from(Vec2::new(
-                random.range_f32(-5.0, 5.0),
-                random.range_f32(-5.0, 5.0),
-            ))?;
+            // Enemies that fight start well clear of the party, which gathers
+            // near the scene centre, so a fight opens with an approach.
+            let point = ScenePlanPoint::try_from(if engages {
+                let angle = random.range_f32(0.0, std::f32::consts::TAU);
+                let distance = random.range_f32(
+                    ENEMY_SPAWN_DISTANCE_METRES.start,
+                    ENEMY_SPAWN_DISTANCE_METRES.end,
+                );
+                Vec2::from_angle(angle) * distance
+            } else {
+                Vec2::new(random.range_f32(-5.0, 5.0), random.range_f32(-5.0, 5.0))
+            })?;
             let elevation = terrain.required_height_at(point)?;
             let offset = player_spawn_offset(&collider)?;
             let position = Position::from_metres(Vec3::new(

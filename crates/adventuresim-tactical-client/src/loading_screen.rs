@@ -19,8 +19,9 @@ use crate::{
     },
 };
 use adventuresim_tactical_core::prelude::{ContextActivity, Player};
-use adventuresim_tactical_netcode::prelude::{
-    AdventureSimulatorClient, DisconnectReason, Disconnected,
+use adventuresim_tactical_netcode::{
+    bevy_replicon::prelude::ClientTriggerExt,
+    prelude::{AdventureSimulatorClient, DisconnectReason, Disconnected, SceneReady},
 };
 use bevy::{asset::UntypedAssetLoadFailedEvent, prelude::*};
 use progress::{LoadingFailure, LoadingRun, RunVerdict};
@@ -96,12 +97,22 @@ impl Plugin for LoadingScreenPlugin {
 /// has no one to show it to and drives input itself, so it runs without one.
 pub(crate) fn install(app: &mut App, headless: bool) {
     pipeline_readiness::install(app);
-    if !headless {
+    if headless {
+        app.add_systems(Update, announce_ready_without_screen);
+    } else {
         app.add_plugins(LoadingScreenPlugin);
         #[cfg(feature = "native-hud")]
         app.add_plugins(crate::native_hud::NativeHudPlugin);
     }
-    app.configure_sets(Update, EquipmentHudSet.run_if(gameplay_unlocked));
+    // In PreUpdate the set holds equipment grab input, which reads this
+    // frame's input.
+    app.configure_sets(
+        PreUpdate,
+        EquipmentHudSet
+            .after(bevy::input::InputSystems)
+            .run_if(gameplay_unlocked),
+    )
+    .configure_sets(Update, EquipmentHudSet.run_if(gameplay_unlocked));
 }
 
 /// Run condition for systems that must wait for the scene to be revealed.
@@ -195,6 +206,8 @@ fn advance_load(
         RunVerdict::Stalled(stage) => screen.fail(LoadingFailure::Stalled(stage)),
         RunVerdict::Ready => {
             startup.mark("tactical scene ready; revealing");
+            // Enemies ignore this player until the server hears it can play.
+            commands.client_trigger(SceneReady);
             for player in &players {
                 commands
                     .entity(player)
@@ -220,5 +233,13 @@ fn hold_new_players(
         commands
             .entity(player)
             .insert(ContextActivity::<Player>::INACTIVE);
+    }
+}
+
+/// A client without the loading gate plays as soon as its character arrives,
+/// so it reports the scene ready then.
+fn announce_ready_without_screen(mut commands: Commands, players: Query<(), Added<ClientPlayer>>) {
+    if !players.is_empty() {
+        commands.client_trigger(SceneReady);
     }
 }

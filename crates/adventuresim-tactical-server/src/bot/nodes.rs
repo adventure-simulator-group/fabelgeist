@@ -12,7 +12,7 @@
 use std::time::Duration;
 
 use super::offense::{
-    ADVANCE, InitiativeLost, RETREAT, below_preferred_long_weapon_measure,
+    ADVANCE, InitiativeLost, Orbit, RETREAT, below_preferred_long_weapon_measure,
     committed_threat_recognition_probability, initiative_delay_seconds, ranged_standoff_movement,
 };
 use super::senses::{BotSenses, StrikePlan, strike_is_incoming};
@@ -24,6 +24,7 @@ mod engagement;
 mod fallback;
 mod melee;
 mod ranged;
+mod self_preservation;
 
 type SteeringQuery<'w, 's> = Query<'w, 's, &'static mut BotSteering>;
 
@@ -36,6 +37,7 @@ impl Plugin for BotNodesPlugin {
         engagement::register(app);
         ranged::register(app);
         melee::register(app);
+        self_preservation::register(app);
     }
 }
 
@@ -59,6 +61,14 @@ fn steer(steering: &mut SteeringQuery, actor: Entity, intent: Option<Vec2>) {
 fn face(steering: &mut SteeringQuery, actor: Entity, yaw: f32) {
     if let Ok(mut steering) = steering.get_mut(actor) {
         steering.yaw = Some(yaw);
+    }
+}
+
+/// Requests a turn to `yaw` that overrides any other facing request this
+/// frame.
+fn hold_facing(steering: &mut SteeringQuery, actor: Entity, yaw: f32) {
+    if let Ok(mut steering) = steering.get_mut(actor) {
+        steering.held_yaw = Some(yaw);
     }
 }
 

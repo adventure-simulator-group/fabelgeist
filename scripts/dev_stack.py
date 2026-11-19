@@ -13,6 +13,7 @@ import http.client
 import json
 import math
 import os
+import shlex
 import secrets
 from pathlib import Path, PureWindowsPath
 import re
@@ -2264,6 +2265,9 @@ def launch_recorded_tactical_client(
             config.get("graphics_config", "assets/config/tactical-graphics.yaml")
         ),
     ]
+    # Extra client arguments, shell-quoted, e.g. `--headless --input-script
+    # path` for an unattended windowless session.
+    command.extend(shlex.split(os.environ.get("TACTICAL_CLIENT_ARGS", "")))
     suffix = str(config["session_id"])[:12]
     if config.get("frame_timing_seconds") is not None:
         frame_timing_log = run_dir / f"frame-timing-{suffix}.jsonl"
@@ -3019,6 +3023,9 @@ def tactical_play(
             ]
             if scene_input:
                 server_command.extend(["--scene-input", scene_input])
+            # Bevy Remote Protocol on the server, to inspect or adjust bots.
+            if server_brp_port := os.environ.get("TACTICAL_SERVER_BRP_PORT", "").strip():
+                server_command.extend(["--brp-port", server_brp_port])
             server_process = spawn_recorded(
                 server_command, server_metadata, server_log, server_config,
                 environment=environment,

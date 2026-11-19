@@ -40,8 +40,8 @@ its destination for resumption. A hold order permits nearby self-defense but
 does not authorize pursuit. An explicit attack retains its selected target
 instead of switching to whichever opponent is closest.
 Characters raise their guard while engaging or responding to a remembered
-attack and lower it after the engagement ends. During combat pursuit they turn
-toward the next path segment before advancing.
+attack and lower it after the engagement ends. During combat pursuit they face
+the next path segment and advance along it in the same tick.
 
 ## Authority and scheduling
 
@@ -64,6 +64,16 @@ Under indirect control a character runs the `standard_combat.bt.ron` behaviour
 tree from `content/tactical/ai/`, the same tree ordinary mission enemies run.
 The decision chooses whom to engage; the tree decides how to fight that target.
 An order or stop restarts the tree, and switching to direct control stops it.
+
+The combat trees also watch the fighter's own incapacitation wheel. A winded
+fighter backs off, lowers its guard and rests before returning. A badly hurt
+one, counting harm other than fatigue, runs and then yields, dropping its
+equipment; it breaks sooner when no ally on its side is still fighting. A
+fleeing character steers itself, so navigation does not route it back toward
+its target.
+
+A joining player stays out of enemy perception until its client reports
+`SceneReady`, so enemies do not fight someone still loading the scene.
 
 After condition derivation, `ControlSet::Decide` chooses a behavior,
 `ControlSet::Execute` applies the movement, facing, and guard the behaviour

@@ -37,7 +37,9 @@ impl Plugin for PlayerPlugin {
         // Replication supplies Transform but not a render hierarchy root.
         // Require visibility before Add<Player> observers attach mesh children
         // so authored rigs cannot inherit from a component-less parent.
-        app.init_resource::<DirectControlState>()
+        // A limb behind the player must not pull the camera in.
+        app.register_required_components::<LimbHitbox, crate::camera::CameraSoftOccluder>()
+            .init_resource::<DirectControlState>()
             .init_resource::<TacticalCombatConfig>()
             .register_required_components_with::<Player, _>(|| Visibility::Inherited)
             .add_observer(on_new_player_added_hook)

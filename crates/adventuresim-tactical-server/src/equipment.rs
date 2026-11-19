@@ -14,6 +14,7 @@ use attachment::attachment_topology;
 mod environment;
 mod fit;
 mod lifecycle;
+mod surrender;
 mod transfer;
 
 use transfer::transfer_slot;
@@ -30,6 +31,7 @@ impl Plugin for TacticalEquipmentPlugin {
         app.init_resource::<PendingEquipmentActions>()
             .init_resource::<LastEquipmentSequence>()
             .add_observer(queue_equipment_action)
+            .add_observer(surrender::release_held_items_on_yield)
             .add_systems(Update, process_equipment_actions);
     }
 }

@@ -473,28 +473,6 @@ pub fn dev_bootstrap_gallery_validate(
 /// launch the tactical server with (as `ADVENTURESIM_TACTICAL_CLAIM`); only
 /// its hash is stored, mirroring [`crate::tactical::authorize_tactical_server_claim`].
 /// Gated by the same development capability as [`bootstrap_development_world`].
-/// Gives the native diagnostic the same two-handed weapon path that its
-/// scripted attack is intended to validate. The standalone database is
-/// disposable, so this may replace the seeded character's equipped roots
-/// without affecting strategic state or player data.
-fn configure_diagnostic_player(ctx: &ReducerContext, character_id: u64) -> Result<(), String> {
-    use adventuresim_core::equipment::LoadoutSlot;
-
-    const LONGSWORD_LOADOUT: &[(&str, LoadoutSlot)] = &[
-        ("linen_tunic", LoadoutSlot::Chest),
-        ("linen_breeches", LoadoutSlot::LeftLeg),
-        ("leather_boot", LoadoutSlot::LeftFoot),
-        ("leather_boot", LoadoutSlot::RightFoot),
-        ("morion", LoadoutSlot::Head),
-        ("breastplate", LoadoutSlot::Chest),
-        ("vambrace", LoadoutSlot::LeftArm),
-        ("vambrace", LoadoutSlot::RightArm),
-        ("longsword", LoadoutSlot::RightHand),
-    ];
-
-    crate::character::replace_development_loadout(ctx, character_id, LONGSWORD_LOADOUT)
-}
-
 #[reducer]
 pub fn seed_standalone_tactical_mission(
     ctx: &ReducerContext,
@@ -544,9 +522,7 @@ pub fn seed_standalone_tactical_mission(
             adventuresim_core::starting_character::default_character_with_id(character_id);
         crate::character::insert_starting_character(ctx, &default)?;
     }
-    if standalone_mission_family == StandaloneMissionFamily::Diagnostic {
-        configure_diagnostic_player(ctx, character_id)?;
-    }
+    standalone_mission_family.equip_player(ctx, character_id)?;
     let party_id = create_solo_party_for_character(ctx, character_id)?;
     crate::tactical::retire_interrupted_standalone_server_for_character(ctx, character_id)?;
     retire_interrupted_standalone_requests(ctx, character_id, &party_id, &mission_id)?;

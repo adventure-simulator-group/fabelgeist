@@ -1,0 +1,112 @@
+// Shield fighter. It keeps its guard raised while engaged and takes every
+// strike it sees coming on that guard, squaring up to the attacker, whoever it
+// is. Once the strike lands it counterattacks at once, while the attacker is
+// still recovering.
+//
+// When it holds the initiative it presses its own attack, first sidestepping
+// around its target for a better angle, then waits behind its shield for a
+// moment: a fighter in the middle of an attack cannot block. The fresher it
+// is, the shorter the wait. Alongside an ally on the same target it circles
+// the opposite way, so the two close in from both sides.
+//
+// It watches its own incapacitation wheel: winded, it backs off and rests
+// with its guard lowered before returning; badly hurt (fatigue aside), it
+// runs and then yields.
+//
+// It never dodges: dodging would drop the guard it relies on.
+(root: {
+    "ParallelNode": (success: All, failure: Fixed(0), evaluation: Strict),
+    "children": [
+        { "RecoverToUprightNode": () },
+        { "RaiseGuardNode": (stance: WhileEngaged) },
+        // Fight while able; otherwise (incapacitated or yielded) hold still.
+        { "LoopNode": (), "children": [{
+            "SequenceNode": (),
+            "children": [
+                { "WhileNode": (status: Success), "children": [
+                    { "IsAbleToFightNode": () },
+                    { "ConditionNode": (), "children": [
+                        { "AcquireTargetNode": () },
+                        { "WhileNode": (status: Success), "children": [
+                            { "IsTargetStillChosenNode": () },
+                            { "ParallelNode": (success: All, failure: Fixed(0), evaluation: Strict), "children": [
+                                { "FaceTargetNode": () },
+                                // One exchange per iteration: assess, then
+                                // decide every frame until a block-and-counter
+                                // or an attack finishes it.
+                                { "LoopNode": (), "children": [{
+                                    "SequenceNode": (),
+                                    "children": [
+                                        { "AssessNode": () },
+                                        { "LoopUntilNode": (status: Success), "children": [
+                                            { "FallbackNode": (), "children": [
+                                                // Block, then counter if the
+                                                // target is in reach.
+                                                { "SequenceNode": (), "children": [
+                                                    { "IsStrikeIncomingNode": () },
+                                                    { "BlockIncomingStrikeNode": () },
+                                                    { "FallbackNode": (), "children": [
+                                                        { "SequenceNode": (), "children": [
+                                                            { "CanStartMeleeStrikeNode": () },
+                                                            { "MeleeStrikeNode": () },
+                                                        ] },
+                                                        { "ConstNode": (status: Success) },
+                                                    ] },
+                                                ] },
+                                                // Broken (badly hurt, fatigue aside; sooner when its side has no one
+                                                // else still fighting): run, and once clear, give up the fight.
+                                                { "SequenceNode": (), "children": [
+                                                    { "IsBrokenNode": (alone: 0.5, supported: 0.85) },
+                                                    { "FleeNode": (safe_distance_metres: 12.0, longest: (secs: 6, nanos: 0)) },
+                                                    { "YieldNode": () },
+                                                ] },
+                                                // Winded: give ground and rest, guard lowered, then return. It rests
+                                                // again only once it has tired further since.
+                                                { "SequenceNode": (), "children": [
+                                                    { "IsWindedNode": (at_least: 0.4, since_rest: 0.15) },
+                                                    { "CatchBreathNode": (back_off: (secs: 2, nanos: 500000000), rest: (secs: 4, nanos: 0)) },
+                                                ] },
+                                                // A parried attack ends the
+                                                // exchange; reassess.
+                                                { "NotNode": (), "children": [
+                                                    { "HoldsInitiativeNode": () },
+                                                ] },
+                                                // In reach: work around to the
+                                                // flank, strike, then wait
+                                                // behind the shield; or hold if
+                                                // the strike cannot start.
+                                                { "SequenceNode": (), "children": [
+                                                    { "CanStartMeleeStrikeNode": () },
+                                                    { "FlankTargetNode": (duration: (secs: 0, nanos: 600000000), goal: 0.25) },
+                                                    { "FallbackNode": (), "children": [
+                                                        { "SequenceNode": (), "children": [
+                                                            { "MeleeStrikeNode": () },
+                                                            { "HoldGuardNode": (rested: (secs: 0, nanos: 300000000), spent: (secs: 1, nanos: 500000000)) },
+                                                        ] },
+                                                        { "HoldStillNode": () },
+                                                    ] },
+                                                ] },
+                                                { "SequenceNode": (), "children": [
+                                                    { "MeleeStrikeUnavailableNode": () },
+                                                    { "WithdrawNode": (duration: (secs: 1, nanos: 0)) },
+                                                    { "YieldNode": () },
+                                                ] },
+                                                // Closing in keeps the exchange
+                                                // going.
+                                                { "NotNode": (), "children": [
+                                                    { "StepToMeleeMeasureNode": () },
+                                                ] },
+                                            ] },
+                                        ] },
+                                    ],
+                                }] },
+                            ] },
+                        ] },
+                        { "HoldStillNode": () },
+                    ] },
+                ] },
+                { "HoldStillNode": () },
+            ],
+        }] },
+    ],
+})

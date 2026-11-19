@@ -49,10 +49,12 @@ mod dive_launch;
 mod input_admission;
 mod posture_facing;
 mod projection_equipment;
+mod scene_readiness;
 mod snapshot;
 mod spawn_admission;
 use input_admission::MovementAction;
 pub(crate) use input_admission::on_player_input;
+pub(crate) use scene_readiness::{AwaitingSceneReady, plugin as scene_readiness_plugin};
 use snapshot::*;
 
 type PlayerInputStateQuery<'world, 'state> = Query<

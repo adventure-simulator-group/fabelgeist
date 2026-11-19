@@ -14,6 +14,7 @@ pub(super) fn update_item_placeholders(
             Option<&EquipSlot>,
             &EquipmentTopology,
             Has<TacticalSceneItem>,
+            Has<ShieldItem>,
         ),
         Without<ItemPlaceholder>,
     >,
@@ -36,7 +37,8 @@ pub(super) fn update_item_placeholders(
     for (entity, placeholder, mut transform, mut visibility, parent, procedural, failed) in
         &mut placeholders
     {
-        let Ok((item_transform, owner, slot, topology, scene)) = items.get(placeholder.0) else {
+        let Ok((item_transform, owner, slot, topology, scene, shield)) = items.get(placeholder.0)
+        else {
             commands.entity(entity).despawn();
             continue;
         };
@@ -71,10 +73,11 @@ pub(super) fn update_item_placeholders(
             if parent.is_some() {
                 commands.entity(entity).remove::<ChildOf>();
             }
+            let mount = HeldMount::for_item(shield);
             let constraint = rigs
                 .get(owner.0)
                 .ok()
-                .and_then(|rig| held_constraint(rig, owner.0, primary_hand));
+                .and_then(|rig| held_constraint(rig, owner.0, primary_hand, mount));
             if let Some(constraint) = constraint {
                 *visibility = Visibility::Inherited;
                 commands.entity(entity).insert(constraint);
@@ -103,6 +106,7 @@ fn held_constraint(
     rig: &HumanoidRig,
     owner: Entity,
     primary_hand: HandSide,
+    mount: HeldMount,
 ) -> Option<HeldWeaponConstraint> {
     let role = match primary_hand {
         HandSide::Left => BoneRole::WeaponLeft,
@@ -113,6 +117,7 @@ fn held_constraint(
         owner,
         primary_hand,
         secondary_grip_local: None,
+        mount,
     })
 }
 

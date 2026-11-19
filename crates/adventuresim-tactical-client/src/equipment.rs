@@ -2,8 +2,8 @@
 
 use crate::{
     animation::{
-        AuthoredBindTransform, BoneRole, HandSide, HeldWeaponConstraint, HumanoidRig, MhrBone,
-        authored_bind_global,
+        AuthoredBindTransform, BoneRole, HandSide, HeldMount, HeldWeaponConstraint, HumanoidRig,
+        MhrBone, authored_bind_global,
     },
     player::ClientPlayer,
     presentation::GrabTargetOutline,
@@ -115,7 +115,7 @@ struct WeaponMeshCacheKey {
     design_hash: [u8; 32],
 }
 
-/// Equipment overlays, which the game holds back while a scene is loading.
+/// Equipment overlays and grab input, held back while a scene is loading.
 #[derive(SystemSet, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) struct EquipmentHudSet;
 
@@ -151,10 +151,7 @@ impl Plugin for TacticalEquipmentPlugin {
         app.add_plugins(EquipmentVisualPlugin)
             .init_resource::<GrabSession>()
             .init_resource::<WeaponIconCache>()
-            .add_systems(
-                PreUpdate,
-                update_grab_input.after(bevy::input::InputSystems),
-            )
+            .add_systems(PreUpdate, update_grab_input.in_set(EquipmentHudSet))
             .add_systems(
                 Update,
                 (

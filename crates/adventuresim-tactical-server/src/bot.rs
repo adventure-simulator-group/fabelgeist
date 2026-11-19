@@ -40,6 +40,7 @@ use crate::{
 
 pub use defense::{DefenseChances, ReactiveDefenseAi};
 use defense::{PendingBotReaction, on_perceived_threat, tick_bot_reactions};
+use incoming_strike::IncomingStrike;
 pub use offense::InitiativeLost;
 use offense::long_weapon_windup_movement;
 #[cfg(test)]
@@ -47,12 +48,14 @@ use offense::ranged_weapon_needs_ammo_lookup;
 use offense::{OffensiveFacts, compare_target, offensive_facts};
 pub use senses::BotTarget;
 use steering::BotSteering;
+pub(crate) use steering::{BreathCaught, Fleeing, Resting};
 pub use trees::BotTreeError;
 #[cfg(feature = "debug")]
 pub(crate) use trees::start_restored_bots;
 pub(crate) use trees::{BotTrees, PASSIVE_TREE, STANDARD_COMBAT_TREE};
 
 pub(crate) mod defense;
+mod incoming_strike;
 mod nodes;
 mod offense;
 mod senses;
@@ -122,7 +125,14 @@ impl Plugin for BotPlugin {
         app.init_resource::<TacticalCombatConfig>()
             .init_resource::<CombatRandom>()
             .init_resource::<trees::BotTrees>()
-            .add_plugins((BehaviourPlugins, nodes::BotNodesPlugin, steering::plugin))
+            .add_plugins((
+                BehaviourPlugins,
+                nodes::BotNodesPlugin,
+                steering::plugin,
+                incoming_strike::plugin,
+                // Bots ignore a joining player until its client has the scene.
+                crate::player_projection::scene_readiness_plugin,
+            ))
             .register_type::<BotTarget>()
             .register_type::<InitiativeLost>()
             .add_observer(on_perceived_threat)
@@ -147,7 +157,8 @@ pub(crate) fn mission_enemy_control() -> impl Bundle {
 }
 
 /// Stops `actor`'s tree and clears what its nodes left on the actor:
-/// requested steering, target, initiative, and reactive defense.
+/// requested steering, target, initiative, perceived strikes, and reactive
+/// defense.
 pub(crate) fn stop_bot(commands: &mut Commands, actor: Entity) {
     commands
         .entity(actor)
@@ -156,7 +167,11 @@ pub(crate) fn stop_bot(commands: &mut Commands, actor: Entity) {
             Behaviour,
             BotSteering,
             BotTarget,
+            Fleeing,
+            Resting,
+            BreathCaught,
             InitiativeLost,
+            IncomingStrike,
             ReactiveDefenseAi,
             PendingBotReaction,
         )>();
