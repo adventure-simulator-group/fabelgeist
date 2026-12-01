@@ -6,8 +6,9 @@
 //! control it. Losing the connection, a failed required asset and a stage that
 //! stops advancing all end in a failure panel with retry and exit actions.
 //!
-//! The browser page draws the screen (`view`); the native client has no HUD,
-//! so there the gate holds gameplay without showing anything and a failure is
+//! The browser page draws the screen (`view`). A native client shows it through
+//! the embedded page with the `native-hud` feature; without it there is no
+//! HUD, so the gate holds gameplay without showing anything and a failure is
 //! only logged.
 use crate::{
     equipment::{EquipmentHudSet, settlement::EquipmentSettlement},
@@ -90,12 +91,15 @@ impl Plugin for LoadingScreenPlugin {
     }
 }
 
-/// Adds the loading gate to a client. Headless automation has no one to show
-/// it to and drives input itself, so it runs without one.
+/// Adds the loading gate to a client, and on desktop with `native-hud` the
+/// embedded page that draws it and the rest of the HUD. Headless automation
+/// has no one to show it to and drives input itself, so it runs without one.
 pub(crate) fn install(app: &mut App, headless: bool) {
     pipeline_readiness::install(app);
     if !headless {
         app.add_plugins(LoadingScreenPlugin);
+        #[cfg(feature = "native-hud")]
+        app.add_plugins(crate::native_hud::NativeHudPlugin);
     }
     app.configure_sets(Update, EquipmentHudSet.run_if(gameplay_unlocked));
 }

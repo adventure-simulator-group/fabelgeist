@@ -69,6 +69,28 @@
           libGL
           wayland
           openssl
+
+          # Chromium (CEF) for the desktop client's embedded HUD, the
+          # `native-hud` feature of adventuresim-tactical-client.
+          nss
+          nspr
+          glib
+          dbus
+          atk
+          at-spi2-atk
+          at-spi2-core
+          cups
+          libdrm
+          libgbm
+          pango
+          cairo
+          gtk3
+          libXcomposite
+          libXdamage
+          libXext
+          libXfixes
+          libxcb
+          libxshmfence
         ];
 
         # IDE/shell dependencies
@@ -98,6 +120,10 @@
 
           shellHook = ''
             ${mkLinuxLdLibraryPathExport buildInputs}
+            # libcef.so for the client's `native-hud` feature, exported there
+            # by `export-cef-dir` (see adventuresim-tactical-client/Cargo.toml).
+            export CEF_PATH="$HOME/.local/share/cef"
+            export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$CEF_PATH"
           '';
         };
         devShells.mdbook = pkgs.mkShell {

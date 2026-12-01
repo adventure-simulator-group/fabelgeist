@@ -21,6 +21,12 @@ reason = "Classifies Cargo lockfile package names in the derived Serde String co
 
 [[scopes]]
 kind = "boundary_adapter"
+path = "crates/adventuresim-tactical-client/src/native_hud.rs"
+item = "mime_type"
+reason = "Maps the file extension of a request to the embedded HUD page onto the HTTP content type it is served with."
+
+[[scopes]]
+kind = "boundary_adapter"
 path = "crates/adventuresim-world-schema/src/regional_connection.rs"
 item = "RegionalConnectionKind::from_str"
 reason = "Admits the closed Viabundus CSV connection categories into the shared presentation classification."

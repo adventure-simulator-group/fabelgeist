@@ -1971,9 +1971,13 @@ def build_tactical_play(launch_client: bool, client_profile: str = "dev") -> int
         "--bin", "adventuresim-tactical-server", "--features", "debug",
     ]]
     if launch_client:
+        # Extra client features, comma-separated, e.g. `native-hud` for the
+        # desktop HUD (needs CEF; see the client's Cargo.toml).
+        extra_features = os.environ.get("TACTICAL_CLIENT_FEATURES", "").strip()
+        client_features = ",".join(filter(None, ["debug", extra_features]))
         client_command = [
             "cargo", "build", "--package", "adventuresim-tactical-client",
-            "--bin", "adventuresim-tactical-client", "--features", "debug",
+            "--bin", "adventuresim-tactical-client", "--features", client_features,
         ]
         if client_profile == "release":
             client_command.insert(2, "--release")

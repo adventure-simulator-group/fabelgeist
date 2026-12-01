@@ -21,6 +21,10 @@ remote-types = ["debug"]
 # bevy_ui. The game has no Bevy UI (its HUD is DOM, see src/hud.rs), so only
 # that native capture tool enables it.
 capture-label = ["debug", "bevy/bevy_ui", "bevy/bevy_ui_render", "bevy/bevy_text", "bevy/default_font"]
+# Desktop only: embeds the browser page's DOM HUD (src/native_hud.rs) through
+# an offscreen Chromium. Needs CEF in ~/.local/share/cef (see the crate
+# README) and draws the page with bevy_ui.
+native-hud = ["dep:bevy_cef", "bevy/bevy_ui", "bevy/bevy_ui_render"]
 
 [dependencies]
 fabelgeist-math = { path = "../fabelgeist-math", default-features = false }
@@ -105,6 +109,9 @@ bevy = { workspace = true, features = [
     "sysinfo_plugin",
     "file_watcher",
 ] }
+# Pinned to the release built for this Bevy; its CEF build must match the
+# one exported to ~/.local/share/cef.
+bevy_cef = { version = "=0.13.0", optional = true }
 
 [target."cfg(target_family = \"wasm\")".dependencies]
 # Select the shared hashing backend only for the browser renderer graph.
