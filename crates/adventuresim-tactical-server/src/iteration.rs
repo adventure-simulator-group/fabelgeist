@@ -51,6 +51,39 @@ pub enum TacticalDuelError {
     Measurement(#[from] adventuresim_tactical_core::animation::AnimationValueError),
     #[error(transparent)]
     BotTree(#[from] BotTreeError),
+    #[error("the duel ground's navigation mesh was not generated in time")]
+    NavigationUnavailable,
+}
+
+/// Generous for a 40 m ground plane; generation normally takes a few updates.
+const NAVIGATION_DEADLINE: Duration = Duration::from_secs(15);
+
+/// Steps the app until the duel ground's navigation mesh is ready, with game
+/// time frozen. The mesh is generated asynchronously, so a duel started before
+/// it exists would let pursuit begin on whichever tick the mesh happened to
+/// arrive. Freezing time keeps the wall-clock-dependent number of waiting
+/// updates out of the elapsed time that attack timing reads, so a seeded duel
+/// replays identically.
+fn wait_for_navigation(app: &mut App) -> Result<(), TacticalDuelError> {
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+    let deadline = std::time::Instant::now() + NAVIGATION_DEADLINE;
+    while !app
+        .world()
+        .resource::<crate::navigation::TacticalNavigation>()
+        .ready
+    {
+        if std::time::Instant::now() >= deadline {
+            return Err(TacticalDuelError::NavigationUnavailable);
+        }
+        app.update();
+        std::thread::yield_now();
+    }
+    app.insert_resource(tactical_tick_time_strategy());
+    Ok(())
+}
+
+fn tactical_tick_time_strategy() -> TimeUpdateStrategy {
+    TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(TACTICAL_TICK_SECONDS))
 }
 
 pub fn resolve_tactical_server_melee_duel(
@@ -59,6 +92,7 @@ pub fn resolve_tactical_server_melee_duel(
     seed: Seed,
 ) -> Result<TacticalMeleeOutcome, TacticalDuelError> {
     let mut app = tactical_iteration_app(seed);
+    wait_for_navigation(&mut app)?;
     let left_entity = spawn_combatant(
         app.world_mut(),
         left,
@@ -155,9 +189,7 @@ fn tactical_iteration_app(seed: Seed) -> App {
         BotPlugin,
         crate::control::CharacterControlPlugin,
     ))
-    .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
-        TACTICAL_TICK_SECONDS,
-    )))
+    .insert_resource(tactical_tick_time_strategy())
     .insert_resource(Time::<()>::default())
     .insert_resource(IterationClock { tick: 0 })
     .insert_resource(IterationLog::default())
