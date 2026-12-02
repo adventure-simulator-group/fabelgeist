@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- The native client's HUD page. The desktop client renders it in an
+     offscreen Chromium over the game (crates/adventuresim-tactical-client/
+     src/native_hud.rs). It installs the same HUD as the browser page and
+     relays the client's queued window.hud_* calls to it. -->
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        html, body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+        }
+
+        #hud-host {
+            position: fixed;
+            inset: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="hud-host"></div>
+    <script type="module">
+        import { installTacticalHud } from "./tactical-hud.js";
+
+        installTacticalHud({
+            container: document.getElementById("hud-host"),
+            command: (payload) => window.cef.emit(payload),
+        });
+        // The browser runtime hides the HUD outside tactical scenes; the
+        // native client only ever shows tactical play.
+        window.hud_visible(true);
+
+        // bevy_cef delivers a host event's payload as its JSON text.
+        window.cef.listen("hud", (payload) => {
+            const calls = typeof payload === "string" ? JSON.parse(payload) : payload;
+            for (const { function: name, arguments: args } of calls) {
+                window[`hud_${name}`](...args);
+            }
+        });
+        window.cef.emit({ type: "hud-ready" });
+    </script>
+</body>
+</html>

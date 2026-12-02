@@ -73,6 +73,8 @@ mod hud;
 mod indirect_control;
 mod loading_screen;
 mod movement_audio;
+#[cfg(feature = "native-hud")]
+mod native_hud;
 #[expect(
     dead_code,
     reason = "the shared player module includes input diagnostics consumed only by capture viewers"
@@ -151,6 +153,10 @@ struct Args {
 
 #[cfg(not(target_family = "wasm"))]
 fn main() {
+    // Chromium re-runs this executable for its helper processes; those must
+    // do their CEF work and exit before the game parses arguments.
+    #[cfg(feature = "native-hud")]
+    bevy_cef::prelude::early_exit_if_subprocess();
     let args = Args::parse();
     let asset_root = native_asset_root(args.asset_root.as_deref());
     let path = args

@@ -8,8 +8,9 @@
 //! a [`LastPushed`]), so an idle frame crosses nothing into JavaScript.
 //! Structured views cross as JSON, which the owning module serializes.
 //!
-//! The native client has no DOM and therefore no HUD: every function is a
-//! no-op there.
+//! The native client has no DOM of its own. With the `native-hud` feature it
+//! embeds the same page and each function queues its call for it (see
+//! [`crate::native_hud`]); without it, every function is a no-op.
 
 /// The value a caller last sent to the page, so it can skip unchanged pushes.
 #[derive(Debug)]
@@ -41,8 +42,8 @@ pub(crate) enum Reticle {
 
 impl Reticle {
     #[cfg_attr(
-        not(target_family = "wasm"),
-        expect(dead_code, reason = "native has no DOM")
+        not(any(target_family = "wasm", feature = "native-hud")),
+        expect(dead_code, reason = "native has no DOM without the embedded HUD page")
     )]
     fn token(self) -> &'static str {
         match self {
@@ -65,8 +66,8 @@ pub(crate) enum HudText {
 
 impl HudText {
     #[cfg_attr(
-        not(target_family = "wasm"),
-        expect(dead_code, reason = "native has no DOM")
+        not(any(target_family = "wasm", feature = "native-hud")),
+        expect(dead_code, reason = "native has no DOM without the embedded HUD page")
     )]
     fn id(self) -> &'static str {
         match self {
@@ -95,8 +96,8 @@ pub(crate) enum HudView {
 
 impl HudView {
     #[cfg_attr(
-        not(target_family = "wasm"),
-        expect(dead_code, reason = "native has no DOM")
+        not(any(target_family = "wasm", feature = "native-hud")),
+        expect(dead_code, reason = "native has no DOM without the embedded HUD page")
     )]
     fn id(self) -> &'static str {
         match self {
@@ -147,7 +148,9 @@ pub(crate) fn visible(on: bool) {
 pub(crate) fn reticle(state: Reticle) {
     #[cfg(target_family = "wasm")]
     js::hud_reticle(state.token());
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("reticle", serde_json::json!([state.token()]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = state;
 }
 
@@ -155,28 +158,36 @@ pub(crate) fn reticle(state: Reticle) {
 pub(crate) fn text(line: HudText, text: &str) {
     #[cfg(target_family = "wasm")]
     js::hud_text(line.id(), text);
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("text", serde_json::json!([line.id(), text]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = (line, text);
 }
 
 pub(crate) fn view(view: HudView, json: &str) {
     #[cfg(target_family = "wasm")]
     js::hud_view(view.id(), json);
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("view", serde_json::json!([view.id(), json]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = (view, json);
 }
 
 pub(crate) fn limbs(percent: &[f32; 7]) {
     #[cfg(target_family = "wasm")]
     js::hud_limbs(percent);
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("limbs", serde_json::json!([percent]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = percent;
 }
 
 pub(crate) fn icon(key: &str, width: u32, height: u32, rgba: &[u8]) {
     #[cfg(target_family = "wasm")]
     js::hud_icon(key, width, height, rgba);
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("icon", serde_json::json!([key, width, height, rgba]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = (key, width, height, rgba);
 }
 
@@ -184,7 +195,9 @@ pub(crate) fn icon(key: &str, width: u32, height: u32, rgba: &[u8]) {
 pub(crate) fn wheel_positions(centres: &[f32]) {
     #[cfg(target_family = "wasm")]
     js::hud_wheel_positions(centres);
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "native-hud")]
+    crate::native_hud::call("wheel_positions", serde_json::json!([centres]));
+    #[cfg(not(any(target_family = "wasm", feature = "native-hud")))]
     let _ = centres;
 }
 

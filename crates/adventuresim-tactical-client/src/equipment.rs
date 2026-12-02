@@ -41,7 +41,7 @@ pub(crate) use runtime_equipment::RuntimeEquipmentBodyCache;
 use runtime_equipment::RuntimeEquipmentPresentation;
 use runtime_equipment::generate_runtime_equipment_models;
 use skin::sync_procedural_equipment_skins;
-#[cfg(target_family = "wasm")]
+#[cfg(any(target_family = "wasm", feature = "native-hud"))]
 pub(crate) use slot_hud::SlotHudPress;
 use std::{
     collections::{BTreeMap, HashMap},

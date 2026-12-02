@@ -232,7 +232,7 @@ fn slot_cell(
 }
 
 /// A click on the slot HUD, sent by the browser page.
-#[derive(Event, Debug, Deserialize)]
+#[derive(Event, Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub(crate) enum SlotHudPress {
     /// Selects the cell's slot, as its key would.

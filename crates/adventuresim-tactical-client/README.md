@@ -82,7 +82,8 @@ starts a load. An opaque overlay with one progress bar per stage covers the
 scene while it builds behind it, because render pipelines only compile for
 what is actually drawn. Player input, cursor capture and the equipment slot HUD
 stay held until the reveal. The browser page draws the overlay (see
-[the HUD](#the-hud-is-dom)); the native client has no HUD, so there the gate
+[the HUD](#the-hud-is-dom)). A native client without the
+[`native-hud` feature](#desktop-hud-native-hud) has no HUD, so there the gate
 holds gameplay without showing anything and a failure is only logged.
 
 The stages are connection, joining the scene, textures, terrain, distant
@@ -109,7 +110,8 @@ screen, so automation controls input from the first frame.
 
 ## The HUD is DOM
 
-The client links no Bevy UI, text or stylesheet crates. Its HUD is HTML, CSS
+Apart from the desktop HUD below, the client links no Bevy UI, text or
+stylesheet crates. Its HUD is HTML, CSS
 and SVG in the browser page: `tactical-hud.js` and `tactical-hud.css` in
 `crates/adventuresim-stdb-module/static/`, which both `tactical.html` and the
 strategic page's persistent renderer install over the game canvas before the
@@ -131,7 +133,37 @@ The HUD shows the incapacitation wheels, the aim reticle, the weapon guard, the
 attack timer and result, limb condition, the controls line, the tactical
 outcome banner, the equipment slot grid and the loading screen. Debug readouts
 (position, frame rate, connection, the player list and the F6 to F8 states) are
-gone; F6, F7 and F8 log their state instead. The native client has no HUD.
+gone; F6, F7 and F8 log their state instead. The native client has no HUD
+unless built with [`native-hud`](#desktop-hud-native-hud).
+
+### Desktop HUD (`native-hud`)
+
+The `native-hud` feature shows the same HUD in the desktop client. It runs the
+page in an offscreen Chromium through the Chromium Embedded Framework (CEF,
+via `bevy_cef`) and draws it over the game as a transparent full-window
+`bevy_ui` node; pointer events on fully transparent pixels reach the game.
+`src/native_hud.rs` serves `native-hud.html`, `tactical-hud.js`,
+`tactical-hud.css` and their assets from
+`crates/adventuresim-stdb-module/static/` through a `hud://` scheme, so it is a
+development-only build. `src/hud.rs` queues each `window.hud_*` call and sends
+the frame's calls to the page as one host event once the page reports it is
+ready; Retry and slot HUD clicks come back as the same events the browser
+runtime raises.
+
+CEF is not part of the repository. Install the build matching `bevy_cef`
+once, then build with the feature from the dev shell, which puts
+`libcef.so` on the library path:
+
+```sh
+cargo install export-cef-dir@152.3.0+152.0.6 --locked
+export-cef-dir --force ~/.local/share/cef   # about 1.5 GB unpacked
+TACTICAL_CLIENT_FEATURES=native-hud just tactical-play combat
+```
+
+`TACTICAL_CLIENT_FEATURES` adds comma-separated client features to the
+launcher's client build. Without `CEF_PATH` (set by the dev shell), the
+`cef-dll-sys` build downloads Chromium itself, which is why CI lints the
+client without this feature.
 
 The browser build (`just build-wasm`) leaves out the `debug` feature. With
 `debug`, `bevy_remote` links `bevy_dev_tools`, which links `bevy_ui` and
