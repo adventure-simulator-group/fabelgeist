@@ -186,8 +186,8 @@ all = { level = "warn", priority = -1 }
 
 [patch.crates-io]
 rerecast = { path = "vendor/rerecast" }
-# Unreleased spawn_task abort fix; drop once it is published.
-kisya_edbt = { git = "https://github.com/kisya-games/kisya_edbt", branch = "main" }
+# Unreleased spawn_task abort fix and BehaviourSystems set; drop once published.
+kisya_edbt = { git = "https://github.com/kisya-games/kisya_edbt", branch = "master" }
 adventuresim-tactical-netcode = { path = "crates/adventuresim-tactical-netcode" }
 adventuresim-tactical-core = { path = "crates/adventuresim-tactical-core" }
 adventuresim-stdb-client = { path = "crates/adventuresim-stdb-client" }
