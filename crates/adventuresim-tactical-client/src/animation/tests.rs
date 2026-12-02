@@ -1401,6 +1401,7 @@ mod legacy_tests {
             owner: Entity::PLACEHOLDER,
             primary_hand: HandSide::Right,
             secondary_grip_local: None,
+            mount: HeldMount::Grip,
         };
         assert_eq!(constraint.primary_hand, HandSide::Right);
     }

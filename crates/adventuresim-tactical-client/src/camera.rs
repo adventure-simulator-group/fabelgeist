@@ -38,7 +38,7 @@ pub(crate) struct CameraMode {
 }
 
 /// A collider tagged as soft can obscure the subject but never retracts the
-/// camera. Foliage, particles, and thin decorative props should use this.
+/// camera. Foliage, particles, thin decorative props, and characters use this.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct CameraSoftOccluder;
 
@@ -88,7 +88,14 @@ pub(crate) struct CameraDebugEnabled(pub(crate) bool);
 
 impl Plugin for TacticalCameraPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<adventuresim_tactical_netcode::control::LocalControl>()
+        // Other characters crowd the player in melee. A body behind the
+        // player must not pull the camera in against the player's back; their
+        // limb hitboxes are soft too (see `PlayerPlugin`).
+        app.register_required_components::<
+            adventuresim_tactical_core::player::Player,
+            CameraSoftOccluder,
+        >()
+        .init_resource::<adventuresim_tactical_netcode::control::LocalControl>()
             .init_resource::<CameraMode>()
             .init_resource::<CameraRigConfig>()
             .init_resource::<CameraRigState>()

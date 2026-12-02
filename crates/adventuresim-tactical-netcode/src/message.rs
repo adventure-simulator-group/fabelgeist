@@ -12,6 +12,13 @@ pub enum DefendRequest {
     Roll,
 }
 
+/// Reports that the joined client has finished loading the tactical scene and
+/// shows it to the player. Until then the server keeps that player out of
+/// enemy perception, so enemies do not fight someone who cannot yet see or
+/// act. Sent once per connection.
+#[derive(Debug, Clone, Copy, Event, Serialize, Deserialize)]
+pub struct SceneReady;
+
 /// Requests enrollment of a strategic character in the tactical mission.
 /// The sender remains the authoritative network identity.
 #[derive(Debug, Clone, Copy, Event, Serialize, Deserialize)]

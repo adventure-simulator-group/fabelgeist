@@ -3,7 +3,10 @@
 
 use bevy::ecs::{entity::MapEntities, system::SystemParam};
 
+use super::incoming_strike::{IncomingStrike, strike_pending_against};
+use super::offense::FlankPosition;
 use super::*;
+use crate::combat::PendingMeleeContact;
 
 /// A strike past half of its windup is treated as already landing; guarding
 /// against it no longer delays the bot's own initiative.
@@ -30,7 +33,10 @@ type OpponentQuery<'w, 's> = Query<
         &'static TacticalCombatState,
         Has<CombatantYielded>,
     ),
-    With<Player>,
+    (
+        With<Player>,
+        Without<crate::player_projection::AwaitingSceneReady>,
+    ),
 >;
 
 /// The opponent a bot is currently engaging. The `AcquireTargetNode` takes it
@@ -62,9 +68,23 @@ pub(super) struct BotSenses<'w, 's> {
     bodies: BodyQuery<'w, 's>,
     opponents: OpponentQuery<'w, 's>,
     targets: Query<'w, 's, &'static BotTarget>,
+    engaging: Query<'w, 's, (Entity, &'static BotTarget)>,
+    incoming: Query<'w, 's, &'static IncomingStrike>,
+    contacts: Query<'w, 's, &'static PendingMeleeContact>,
+    looks: Query<'w, 's, &'static CharacterLook>,
     decisions: Query<'w, 's, &'static crate::control::AgentState>,
     dimensions: Query<'w, 's, &'static CharacterDimensions>,
     colliders: Query<'w, 's, &'static Collider>,
+    yielded: Query<'w, 's, (), With<CombatantYielded>>,
+    combatants: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static TacticalCombatSide,
+            &'static TacticalCombatState,
+        ),
+    >,
     config: Res<'w, TacticalCombatConfig>,
 }
 
@@ -77,6 +97,41 @@ impl BotSenses<'_, '_> {
         self.bodies
             .get(entity)
             .is_ok_and(|(_, _, state, _)| state.is_incapacitated())
+    }
+
+    /// The bot's own live combat condition: the incapacitation wheel its
+    /// opponents see, with fatigue as one of its sources.
+    pub(super) fn condition(&self, entity: Entity) -> Option<&TacticalCombatState> {
+        self.bodies.get(entity).ok().map(|(_, _, state, _)| state)
+    }
+
+    /// How many others on the bot's side can still fight: neither
+    /// incapacitated nor yielded.
+    pub(super) fn fighting_allies(&self, actor: Entity) -> usize {
+        let Ok((_, side, ..)) = self.bodies.get(actor) else {
+            return 0;
+        };
+        self.combatants
+            .iter()
+            .filter(|(other, other_side, state)| {
+                *other != actor
+                    && *other_side == side
+                    && !state.is_incapacitated()
+                    && !self.yielded.contains(*other)
+            })
+            .count()
+    }
+
+    /// Planar distance between two bodies, in metres.
+    pub(super) fn distance_between(&self, actor: Entity, other: Entity) -> Option<f32> {
+        let (transform, ..) = self.bodies.get(actor).ok()?;
+        let (other_transform, ..) = self.bodies.get(other).ok()?;
+        Some(
+            transform
+                .translation
+                .xz()
+                .distance(other_transform.translation.xz()),
+        )
     }
 
     pub(super) fn skeleton(&self, entity: Entity) -> Option<&SkeletonState> {
@@ -153,6 +208,48 @@ impl BotSenses<'_, '_> {
             target_skeleton,
             actor_skeleton,
         })
+    }
+
+    /// The opponent whose perceived melee strike at `actor` has not made
+    /// contact yet.
+    pub(super) fn incoming_strike(&self, actor: Entity) -> Option<Entity> {
+        let attacker = self.incoming.get(actor).ok()?.attacker;
+        (strike_pending_against(&self.contacts, attacker, actor)
+            && !self.is_incapacitated(attacker))
+        .then_some(attacker)
+    }
+
+    /// The way `actor` currently faces.
+    pub(super) fn facing_yaw(&self, actor: Entity) -> Option<f32> {
+        self.looks.get(actor).ok().map(|look| look.yaw)
+    }
+
+    /// Where `actor` stands around `target`, relative to the target's facing.
+    pub(super) fn flank_position(&self, actor: Entity, target: Entity) -> Option<FlankPosition> {
+        let (transform, ..) = self.bodies.get(actor).ok()?;
+        let (target_transform, ..) = self.bodies.get(target).ok()?;
+        FlankPosition::new(transform, target_transform, self.facing_yaw(target)?)
+    }
+
+    /// The offset from `target` of the nearest ally also engaging it, if any.
+    /// Equal distances resolve by entity identity.
+    pub(super) fn ally_engaging(&self, actor: Entity, target: Entity) -> Option<Vec2> {
+        let (transform, side, ..) = self.bodies.get(actor).ok()?;
+        let (target_transform, ..) = self.bodies.get(target).ok()?;
+        self.engaging
+            .iter()
+            .filter(|(ally, engaged)| *ally != actor && engaged.0 == target)
+            .filter_map(|(ally, _)| {
+                let (ally_transform, ally_side, ally_state, _) = self.bodies.get(ally).ok()?;
+                (ally_side == side && !ally_state.is_incapacitated())
+                    .then_some((ally, ally_transform))
+            })
+            .min_by(|(a, a_transform), (b, b_transform)| {
+                compare_target(transform, a_transform, *a, b_transform, *b)
+            })
+            .map(|(_, ally_transform)| {
+                ally_transform.translation.xz() - target_transform.translation.xz()
+            })
     }
 
     /// Yaw that faces `target` from `actor`, if they are apart.

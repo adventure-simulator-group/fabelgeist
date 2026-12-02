@@ -28,6 +28,8 @@ type BehaviorCandidates<'w, 's> = Query<
         Option<&'static crate::bot::CombatantYielded>,
         &'static CharacterDimensions,
     ),
+    // A player still loading the scene is neither seen nor engaged.
+    Without<crate::player_projection::AwaitingSceneReady>,
 >;
 
 #[derive(bevy::ecs::system::SystemParam)]
@@ -245,6 +247,8 @@ type NavigatingActors<'w, 's> = Query<
         &'static mut CharacterLook,
         Option<&'static super::navigation::NavigationAgent>,
     ),
+    // A fleeing bot steers itself away; routing would turn it back.
+    Without<crate::bot::Fleeing>,
 >;
 
 #[expect(

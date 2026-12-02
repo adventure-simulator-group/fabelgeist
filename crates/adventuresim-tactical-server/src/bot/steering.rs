@@ -17,8 +17,30 @@ pub(crate) struct BotSteering {
     pub(super) movement: Option<Vec2>,
     /// Facing to turn to. Applied once.
     pub(super) yaw: Option<f32>,
+    /// Facing that overrides `yaw` in the same frame: squaring up to an
+    /// incoming strike, or turning away to flee. Applied once.
+    pub(super) held_yaw: Option<f32>,
     /// Guard the bot keeps while able to fight. Held until a node changes it.
     pub(super) guard: Option<GuardStance>,
+}
+
+/// A bot running from the fight. It sprints with its guard lowered, and
+/// navigation leaves its movement alone instead of routing it back toward its
+/// target.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct Fleeing;
+
+/// A bot catching its breath. It stands with its guard lowered, so its rest is
+/// visible.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct Resting;
+
+/// Fatigue a bot was left with after its last rest. It rests again only once
+/// it has tired noticeably beyond this, so that a slow recovery does not keep
+/// it standing off for good.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct BreathCaught {
+    pub(super) fatigue: f32,
 }
 
 /// When a bot holds its weapon guard raised.
@@ -27,13 +49,20 @@ pub enum GuardStance {
     /// Whenever it is able to fight.
     #[default]
     Always,
-    /// While it has a target, remembers an attack, or is attacking or
-    /// blocking.
+    /// While it has a target within closing distance, remembers an attack,
+    /// or is attacking or blocking. A bot running in from further away, or
+    /// resting, keeps it lowered.
     WhileEngaged,
 }
 
+/// Beyond this distance from its target, in metres, a bot jogs to close in
+/// with its guard lowered, as a player would; within it, it walks in guard.
+/// Only a fleeing bot sprints.
+const CLOSING_DISTANCE_METRES: f32 = 4.0;
+
 pub(super) fn plugin(app: &mut App) {
     app.register_required_components::<Behaviour, BotSteering>()
+        .register_required_components::<Behaviour, MovementPace>()
         .add_systems(Update, apply_bot_steering.in_set(ControlSet::Execute));
 }
 
@@ -45,17 +74,61 @@ type SteeredBots<'w, 's> = Query<
         &'static mut AuthoritativeMovementIntent,
         &'static mut CharacterLook,
         &'static mut SkeletonState,
+        &'static mut MovementPace,
+        &'static Transform,
         &'static TacticalCombatState,
         Option<&'static AgentState>,
         Option<&'static ThreatMemory>,
+        Has<Fleeing>,
+        Has<Resting>,
+        Has<IncomingStrike>,
     ),
 >;
 
-fn apply_bot_steering(mut bots: SteeredBots) {
-    for (mut steering, mut movement, mut look, mut skeleton, state, agent, memory) in &mut bots {
+fn apply_bot_steering(mut bots: SteeredBots, positions: Query<&Transform>) {
+    for (
+        mut steering,
+        mut movement,
+        mut look,
+        mut skeleton,
+        mut pace,
+        transform,
+        state,
+        agent,
+        memory,
+        fleeing,
+        resting,
+        threatened,
+    ) in &mut bots
+    {
         movement.0 = steering.movement;
-        if let Some(yaw) = steering.yaw.take() {
+        let requested_yaw = steering.yaw.take();
+        if let Some(yaw) = steering.held_yaw.take().or(requested_yaw) {
             look.yaw = yaw;
+        }
+        let acting = matches!(
+            skeleton.action_kind(),
+            SkeletonAction::Attack | SkeletonAction::Block
+        );
+        // A strike on its way overrides closing in: the guard stays up.
+        let closing = fleeing
+            || !acting
+                && !threatened
+                && agent
+                    .and_then(AgentState::target)
+                    .and_then(|target| positions.get(target).ok())
+                    .is_some_and(|target| {
+                        target.translation.distance(transform.translation) > CLOSING_DISTANCE_METRES
+                    });
+        let next_pace = if fleeing {
+            MovementPace::Sprint
+        } else if closing {
+            MovementPace::Jog
+        } else {
+            MovementPace::Walk
+        };
+        if *pace != next_pace {
+            *pace = next_pace;
         }
         let Some(stance) = steering.guard else {
             continue;
@@ -63,12 +136,11 @@ fn apply_bot_steering(mut bots: SteeredBots) {
         let engaged = match stance {
             GuardStance::Always => true,
             GuardStance::WhileEngaged => {
-                agent.is_some_and(|agent| agent.target().is_some())
-                    || memory.is_some_and(|memory| memory.threat.is_some())
-                    || matches!(
-                        skeleton.action_kind(),
-                        SkeletonAction::Attack | SkeletonAction::Block
-                    )
+                !closing
+                    && !resting
+                    && (agent.is_some_and(|agent| agent.target().is_some())
+                        || memory.is_some_and(|memory| memory.threat.is_some())
+                        || acting)
             }
         };
         let guard = if engaged && !state.is_incapacitated() {

@@ -114,8 +114,8 @@ ai:
     arrival_radius_metres: 0.3
     support_tolerance_metres: 0.15
     clearance_margin_metres: 0.04
-    perception_radius_metres: 24.0
-    pursuit_radius_metres: 12.0
+    perception_radius_metres: 40.0
+    pursuit_radius_metres: 20.0
     hold_radius_metres: 1.5
     counterattack_radius_metres: 1.5
     no_progress_seconds: 4.0
@@ -129,10 +129,10 @@ ai:
       hit_precision: 1.0
       target_body_part: Chest
       windup_seconds: 0.65
-      cooldown_seconds: 0.25
+      cooldown_seconds: 0.15
       initiative_delay_min_seconds: 0.04
-      initiative_delay_max_seconds: 0.22
-      cadence_jitter_seconds: 0.16
+      initiative_delay_max_seconds: 0.12
+      cadence_jitter_seconds: 0.08
       long_weapon_measure_threshold_metres: 1.2
       melee_measure_reach_fraction: 0.7
       ranged_standoff_min_metres: 1.5

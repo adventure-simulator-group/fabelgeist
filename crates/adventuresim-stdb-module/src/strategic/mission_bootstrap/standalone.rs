@@ -3,11 +3,16 @@
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum StandaloneMissionFamily {
     Animation,
+    /// The supervised combat test (`just tactical-play combat`, or
+    /// `just tactical-wasm` in the browser).
+    Combat,
     Diagnostic,
     General,
 }
 
 const ANIMATION_MISSION_COORDINATE_PREFIX: &str = "animation-";
+/// The supervised combat test, on desktop and in the browser.
+const COMBAT_MISSION_COORDINATE_PREFIXES: [&str; 2] = ["combat-", "browser-"];
 const DIAGNOSTIC_MISSION_COORDINATE_PREFIX: &str = "diagnostic-";
 const STANDALONE_DIAGNOSTIC_SITE_DISTANCE_M: u64 = 2_000;
 const METERS_PER_GEOGRAPHIC_LATITUDE_DEGREE: f64 = 111_000.0;
@@ -28,6 +33,14 @@ impl StandaloneMissionFamily {
                 return Err("Animation mission ID has no coordinate".into());
             }
             Ok(Self::Animation)
+        } else if let Some(combat_coordinate) = COMBAT_MISSION_COORDINATE_PREFIXES
+            .iter()
+            .find_map(|prefix| coordinate.strip_prefix(prefix))
+        {
+            if combat_coordinate.is_empty() {
+                return Err("Combat mission ID has no coordinate".into());
+            }
+            Ok(Self::Combat)
         } else if let Some(diagnostic_coordinate) =
             coordinate.strip_prefix(DIAGNOSTIC_MISSION_COORDINATE_PREFIX)
         {
@@ -43,9 +56,72 @@ impl StandaloneMissionFamily {
     pub(super) fn case_site_distance_m(self) -> u64 {
         match self {
             Self::Diagnostic => STANDALONE_DIAGNOSTIC_SITE_DISTANCE_M,
-            Self::Animation | Self::General => 0,
+            Self::Animation | Self::Combat | Self::General => 0,
         }
     }
+}
+
+impl StandaloneMissionFamily {
+    /// Equips the mission's player for the test it runs; ordinary and
+    /// animation missions keep the character's own equipment.
+    pub(super) fn equip_player(
+        self,
+        ctx: &spacetimedb::ReducerContext,
+        character_id: u64,
+    ) -> Result<(), String> {
+        match self {
+            Self::Combat => configure_combat_test_player(ctx, character_id),
+            Self::Diagnostic => configure_diagnostic_player(ctx, character_id),
+            Self::Animation | Self::General => Ok(()),
+        }
+    }
+}
+
+/// Gives the native diagnostic the two-handed weapon path its scripted attack
+/// validates: a longsword, in plate. The standalone database is disposable, so
+/// this may replace the seeded character's equipped roots without affecting
+/// strategic state or player data.
+fn configure_diagnostic_player(
+    ctx: &spacetimedb::ReducerContext,
+    character_id: u64,
+) -> Result<(), String> {
+    use adventuresim_core::equipment::LoadoutSlot;
+
+    const LONGSWORD_LOADOUT: &[(&str, LoadoutSlot)] = &[
+        ("linen_tunic", LoadoutSlot::Chest),
+        ("linen_breeches", LoadoutSlot::LeftLeg),
+        ("leather_boot", LoadoutSlot::LeftFoot),
+        ("leather_boot", LoadoutSlot::RightFoot),
+        ("morion", LoadoutSlot::Head),
+        ("breastplate", LoadoutSlot::Chest),
+        ("vambrace", LoadoutSlot::LeftArm),
+        ("vambrace", LoadoutSlot::RightArm),
+        ("longsword", LoadoutSlot::RightHand),
+    ];
+
+    crate::character::replace_development_loadout(ctx, character_id, LONGSWORD_LOADOUT)
+}
+
+/// Arms the combat test's player as the test's bandits are protected: padded
+/// cloth, which a sword can cut through, and a longsword. Plate would turn
+/// every bandit blade and leave the fight one-sided.
+fn configure_combat_test_player(
+    ctx: &spacetimedb::ReducerContext,
+    character_id: u64,
+) -> Result<(), String> {
+    use adventuresim_core::equipment::LoadoutSlot;
+
+    const PADDED_LONGSWORD_LOADOUT: &[(&str, LoadoutSlot)] = &[
+        ("arming_cap", LoadoutSlot::Head),
+        ("arming_doublet", LoadoutSlot::Chest),
+        ("padded_chausses", LoadoutSlot::LeftLeg),
+        ("padded_chausses", LoadoutSlot::RightLeg),
+        ("leather_boot", LoadoutSlot::LeftFoot),
+        ("leather_boot", LoadoutSlot::RightFoot),
+        ("longsword", LoadoutSlot::RightHand),
+    ];
+
+    crate::character::replace_development_loadout(ctx, character_id, PADDED_LONGSWORD_LOADOUT)
 }
 
 pub(super) fn standalone_case_site_northward_offset(

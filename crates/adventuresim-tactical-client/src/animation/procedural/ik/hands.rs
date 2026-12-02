@@ -29,6 +29,7 @@ pub(crate) struct HeldWeaponConstraint {
     pub owner: Entity,
     pub primary_hand: HandSide,
     pub secondary_grip_local: Option<Vec3>,
+    pub mount: HeldMount,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -126,12 +127,12 @@ pub(in crate::animation) fn apply_arm_and_weapon_constraints(
         let Ok(socket_global) = transforms.p0().compute_global_transform(socket) else {
             continue;
         };
-        set_world_transform(
-            weapon,
-            weapon_socket_world_transform(socket_global),
-            &parents,
-            &mut transforms,
-        );
+        let Some(world) =
+            held_item_world_transform(constraint, rig, socket_global, &mut transforms)
+        else {
+            continue;
+        };
+        set_world_transform(weapon, world, &parents, &mut transforms);
         if let Some(grip) = constraint.secondary_grip_local {
             let Ok(weapon_global) = transforms.p0().compute_global_transform(weapon) else {
                 continue;
@@ -181,6 +182,46 @@ pub(in crate::animation) fn apply_arm_and_weapon_constraints(
             commands.entity(owner).insert(ArmIkState(memory));
         }
     }
+}
+
+/// Where a held item sits this frame: in the fist on its socket, or along the
+/// forearm for a shield. `None` when a forearm-mount bone is missing.
+fn held_item_world_transform(
+    constraint: &HeldWeaponConstraint,
+    rig: &HumanoidRig,
+    socket: GlobalTransform,
+    transforms: &mut ParamSet<(TransformHelper, Query<&mut Transform>)>,
+) -> Option<Transform> {
+    match constraint.mount {
+        HeldMount::Grip => Some(weapon_socket_world_transform(socket)),
+        HeldMount::Forearm => forearm_mount_world_transform(
+            rig,
+            HandChain::for_side(constraint.primary_hand),
+            socket,
+            transforms,
+        ),
+    }
+}
+
+/// The shield's place on the primary arm, posed this frame.
+fn forearm_mount_world_transform(
+    rig: &HumanoidRig,
+    chain: HandChain,
+    grip: GlobalTransform,
+    transforms: &mut ParamSet<(TransformHelper, Query<&mut Transform>)>,
+) -> Option<Transform> {
+    let mut world_position = |role: BoneRole| {
+        let &bone = rig.get(&role)?;
+        transforms
+            .p0()
+            .compute_global_transform(bone)
+            .ok()
+            .map(|global| global.translation())
+    };
+    let elbow = world_position(chain.lower_role)?;
+    let wrist = world_position(chain.hand_role)?;
+    let torso = world_position(BoneRole::Chest)?;
+    super::shield::forearm_shield_world_transform(grip, elbow, wrist, torso)
 }
 
 fn weapon_socket_world_transform(socket: GlobalTransform) -> Transform {

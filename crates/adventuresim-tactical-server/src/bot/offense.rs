@@ -6,9 +6,11 @@ use super::*;
 #[cfg(test)]
 pub(super) use facts::ranged_weapon_needs_ammo_lookup;
 pub(super) use facts::{OffensiveFacts, compare_target, offensive_facts};
+pub(super) use flank::{FlankPosition, Orbit};
 pub(super) use tactics::*;
 
 mod facts;
+mod flank;
 mod tactics;
 
 /// Marks a bot whose attack was turned into a defense. It must reassess before

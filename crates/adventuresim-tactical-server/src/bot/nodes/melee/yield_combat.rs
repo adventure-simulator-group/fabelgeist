@@ -32,6 +32,7 @@ fn yield_combat(
     let actor = task.actor();
     steer(&mut steering, actor, None);
     cmd.entity(actor).insert(CombatantYielded);
+    info!(?actor, "bot yielded");
     cmd.trigger(BotContinuationDecisionEvent {
         combatant: actor,
         decision: BotContinuationDecision::Yield,

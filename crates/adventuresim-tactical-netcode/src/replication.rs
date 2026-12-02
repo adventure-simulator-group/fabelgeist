@@ -14,8 +14,8 @@ use bevy_replicon::{
 use crate::TACTICAL_TICK_HZ;
 use crate::message::{
     DebugDumpWorldRequest, DebugGameTimeScaleRequest, EquipmentActionRequest, JoinRequest,
-    PlayerInputRequest, ReconnectCapability, SceneVistaBundle, SuccessfulAttackResponse,
-    TacticalCombatConfigSnapshot, TacticalOutcomeResponse,
+    PlayerInputRequest, ReconnectCapability, SceneReady, SceneVistaBundle,
+    SuccessfulAttackResponse, TacticalCombatConfigSnapshot, TacticalOutcomeResponse,
 };
 
 #[derive(Default)]
@@ -76,6 +76,7 @@ impl Plugin for AdventureSimulatorReplicationPlugin {
             .replicate::<SceneDoor>()
             .replicate::<SceneWindow>()
             .add_client_event::<JoinRequest>(Channel::Ordered)
+            .add_client_event::<SceneReady>(Channel::Ordered)
             .add_server_event::<ReconnectCapability>(Channel::Ordered)
             .add_server_event::<SceneVistaBundle>(Channel::Ordered)
             .add_server_event::<TacticalCombatConfigSnapshot>(Channel::Ordered)

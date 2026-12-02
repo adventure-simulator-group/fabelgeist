@@ -52,6 +52,7 @@ pub(super) use settle::{
     balance_recovery_direction, plan_settle_landing, projected_capture_point, settle_swing_side,
     sole_is_at_contact,
 };
+pub(crate) use shield::HeldMount;
 pub(super) use solver::*;
 use state::publication::FootSolveRequest;
 use state::*;
@@ -76,6 +77,7 @@ mod plant;
 mod raised_footwork;
 mod reach;
 mod settle;
+mod shield;
 mod solver;
 mod state;
 mod target_speed;
