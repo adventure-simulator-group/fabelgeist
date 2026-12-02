@@ -48,16 +48,17 @@ use offense::ranged_weapon_needs_ammo_lookup;
 use offense::{OffensiveFacts, compare_target, offensive_facts};
 pub use senses::BotTarget;
 use steering::BotSteering;
-pub(crate) use steering::{BreathCaught, Fleeing, Resting};
+pub(crate) use steering::{BreathCaught, FallingBack, Fleeing, Resting};
 pub use trees::BotTreeError;
 #[cfg(feature = "debug")]
 pub(crate) use trees::start_restored_bots;
-pub(crate) use trees::{BotTrees, PASSIVE_TREE, STANDARD_COMBAT_TREE};
+pub(crate) use trees::{BotTrees, PASSIVE_TREE, STANDARD_COMBAT_TREE, register_tree_source};
 
 pub(crate) mod defense;
 mod incoming_strike;
 mod nodes;
 mod offense;
+mod screen;
 mod senses;
 mod steering;
 pub(crate) mod trees;
@@ -81,9 +82,10 @@ pub(crate) struct BotContinuationDecisionEvent {
     pub(crate) decision: BotContinuationDecision,
 }
 
-/// Runs server-controlled combatants. Requires `AssetPlugin`, which stores the
-/// behaviour trees. Bots fight whomever `CharacterControlPlugin` decides they
-/// engage; without that plugin they never acquire a target.
+/// Runs server-controlled combatants. Requires `AssetPlugin`, added after
+/// [`trees::register_tree_source`], which loads the behaviour trees. Bots
+/// fight whomever `CharacterControlPlugin` decides they engage; without that
+/// plugin they never acquire a target.
 pub struct BotPlugin;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +139,8 @@ impl Plugin for BotPlugin {
             .register_type::<InitiativeLost>()
             .add_observer(on_perceived_threat)
             .add_observer(offense::on_attack_committed_to_defense)
-            .add_systems(Startup, trees::preload_bot_trees)
+            .add_systems(Startup, trees::load_bot_trees)
+            .add_systems(Update, trees::track_bot_tree_loads)
             .add_systems(Update, tick_bot_reactions.in_set(ControlSet::Execute));
         #[cfg(feature = "iteration")]
         app.add_observer(trace_continuation_decision);
@@ -168,7 +171,10 @@ pub(crate) fn stop_bot(commands: &mut Commands, actor: Entity) {
             BotSteering,
             BotTarget,
             Fleeing,
+            FallingBack,
             Resting,
+            crate::equipment::readiness::ReadyingWeapon,
+            crate::equipment::readiness::ReadyingStalled,
             BreathCaught,
             InitiativeLost,
             IncomingStrike,

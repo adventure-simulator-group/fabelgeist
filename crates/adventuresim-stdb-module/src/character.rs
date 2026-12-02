@@ -1,6 +1,7 @@
 use adventuresim_world_schema::calendar::StrategicMinute;
 use attachment_capacity::{AttachmentCapacity, first_free_attachment_capacity};
 use occupancy::{character_occupancy_id, conflicting_equipment_roots};
+pub(crate) use weapon_carry::sheathe_development_sidearms;
 use weapon_carry::{provision_generated_weapon_carry, require_weapon_carry_placement};
 
 use adventuresim_core::{

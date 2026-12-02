@@ -16,7 +16,7 @@ use blood_decals::{BloodDecalPlugin, BloodMaskMaterial, BloodMaterialAssets, Blo
 
 const SPARK_COUNT: usize = 10;
 const BLOOD_COUNT: usize = 14;
-const GRAVITY_METRES_PER_SECOND_SQUARED: f32 = 9.81;
+pub(crate) const GRAVITY_METRES_PER_SECOND_SQUARED: f32 = 9.81;
 const IMPACT_SOUND_DIRECTORY: &str = "audio/combat/kenney-impact-sounds";
 const METAL_IMPACT: SoundFamily = SoundFamily::new(IMPACT_SOUND_DIRECTORY, "impactMetal_medium_00");
 const CUT_FLESH_IMPACT: SoundFamily =
@@ -30,11 +30,15 @@ pub struct CombatEffectsPlugin;
 
 impl Plugin for CombatEffectsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((crate::movement_audio::MovementAudioPlugin, BloodDecalPlugin))
-            .init_resource::<CombatEffectAssets>()
-            .add_observer(spawn_combat_effects)
-            .add_systems(Startup, preload_impact_sounds)
-            .add_systems(Update, (move_combat_particles, fade_sparks));
+        app.add_plugins((
+            crate::movement_audio::MovementAudioPlugin,
+            BloodDecalPlugin,
+            crate::missiles::MissilePlugin,
+        ))
+        .init_resource::<CombatEffectAssets>()
+        .add_observer(spawn_combat_effects)
+        .add_systems(Startup, preload_impact_sounds)
+        .add_systems(Update, (move_combat_particles, fade_sparks));
     }
 }
 

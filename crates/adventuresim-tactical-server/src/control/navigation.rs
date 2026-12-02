@@ -34,6 +34,7 @@ pub(super) fn sync_navigation_agents(
         Option<&LinearVelocity>,
         Option<&NavigationAgent>,
         Has<crate::bot::Fleeing>,
+        Has<crate::bot::FallingBack>,
     )>,
     targets: Query<(&Transform, &CharacterDimensions)>,
     mut agents: Query<(&mut AgentTarget3d, &mut Velocity3d)>,
@@ -41,8 +42,10 @@ pub(super) fn sync_navigation_agents(
     let Some(archipelago) = navigation.archipelago else {
         return;
     };
-    for (actor, control, dimensions, state, movement, velocity, nav_agent, fleeing) in &actors {
-        let target = if control.mode != ControlMode::Indirect || fleeing {
+    for (actor, control, dimensions, state, movement, velocity, nav_agent, fleeing, falling_back) in
+        &actors
+    {
+        let target = if control.mode != ControlMode::Indirect || fleeing || falling_back {
             None
         } else {
             match state.decision {

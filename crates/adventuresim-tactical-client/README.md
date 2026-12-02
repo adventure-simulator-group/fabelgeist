@@ -193,6 +193,28 @@ stereo loops at a volume set every frame. A loop's file loads the first time
 it is asked to be heard. One-shots are preloaded at startup and dropped, not
 queued, until the browser's audio is unlocked by a click or key press.
 
+## Missiles
+
+The server resolves a ranged shot at once and sends every client
+`MissileLoosed`: where the missile left the bow, where it ended, and the
+character it lodged in, if any. Every shot at a character is aimed at the
+chosen body part and thrown off that aim by a random angle
+(`realtime_authority.ranged.aim_spread_degrees` in
+`content/tactical/combat.yaml`, widening toward
+`incapacitated_aim_spread_degrees` as the shooter's incapacitation grows). It
+wounds the first body-part hitbox its line enters, so long shots miss more
+often and a shot tipped low can wound a lower part. A wounding arrow ends in
+the body, one stopped by a shield or weapon ends where it met them, and a
+miss or a dodged arrow is shown flying past. `src/missiles.rs` draws an arrow
+along that flight. It travels at bow speed (45 m/s), launched just high
+enough that gravity brings it down on the end point, and turns to follow its
+path. An arrow that lodges in a character sticks, tip first, in the bone of
+its skeleton nearest the struck point, as a child of that bone, so it stays
+in the body when the character turns, falls or lies down. Any other arrow
+disappears at the end of its flight. The arc is only presentation: the
+server's line-of-sight check uses a straight line, and the wound lands when
+the shot resolves, a fraction of a second before the arrow arrives.
+
 ## Browser release builds
 
 `just build-wasm` keeps the gameplay client on the workspace `release` profile,

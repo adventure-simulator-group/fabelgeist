@@ -1,0 +1,17 @@
+// Shield work: take a strike seen coming on the raised guard, squaring up to
+// the attacker, then counterattack at once if the target is in reach, while
+// the attacker is still recovering. Fails when no strike is coming.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "IsStrikeIncomingNode": () },
+        { "BlockIncomingStrikeNode": () },
+        { "FallbackNode": (), "children": [
+            { "SequenceNode": (), "children": [
+                { "CanStartMeleeStrikeNode": () },
+                { "MeleeStrikeNode": () },
+            ] },
+            { "ConstNode": (status: Success) },
+        ] },
+    ],
+})

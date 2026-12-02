@@ -1,0 +1,10 @@
+// Shooting the target from where the combatant stands, without first
+// stepping into the standoff band. Fails without a usable ranged weapon or
+// arrows.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "CanShootTargetNode": () },
+        { "RangedShotNode": () },
+    ],
+})

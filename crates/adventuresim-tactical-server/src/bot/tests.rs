@@ -1,12 +1,13 @@
 use std::time::Duration;
 
 use super::defense::PendingBotReaction;
-use super::trees::behaviour_in_world;
 use super::*;
 use crate::combat::{
     MeleeAttackAuthority, MeleeAttackIntent, PendingDefenderResponse, TacticalWounds,
 };
 use crate::player_projection::AuthoritativePostureIntent;
+
+mod skirmisher;
 
 #[test]
 fn fixture_stems_resolve_for_direct_server_commands() {
@@ -66,7 +67,17 @@ fn apply_deterministic_test_hit(
 }
 
 fn spawn_test_ai(world: &mut World, side: TacticalCombatSide, position: Vec3) -> Entity {
-    let behaviour = behaviour_in_world(world, STANDARD_COMBAT_TREE).unwrap();
+    spawn_test_ai_running(world, STANDARD_COMBAT_TREE, side, position)
+}
+
+/// A melee fighter with a katzbalger in its main hand, running `tree`.
+fn spawn_test_ai_running(
+    world: &mut World,
+    tree: &str,
+    side: TacticalCombatSide,
+    position: Vec3,
+) -> Entity {
+    let behaviour = world.resource::<BotTrees>().behaviour(tree).unwrap();
     // Temporary characters receive this production loadout from
     // `insert_new_character` when no authored starting package is given.
     const KATZBALGER_REACH: f32 = 0.8;
@@ -108,13 +119,16 @@ fn spawn_test_ai(world: &mut World, side: TacticalCombatSide, position: Vec3) ->
     actor
 }
 
+/// A fighter holding a weapon that both shoots and strikes, carrying
+/// arrows, running `tree`. Returns the fighter and its arrows.
 fn spawn_test_ranged_ai(
     world: &mut World,
+    tree: &str,
     side: TacticalCombatSide,
     position: Vec3,
 ) -> (Entity, Entity) {
     const TEST_WEAPON_REACH: f32 = 8.0;
-    let behaviour = behaviour_in_world(world, STANDARD_COMBAT_TREE).unwrap();
+    let behaviour = world.resource::<BotTrees>().behaviour(tree).unwrap();
     let actor = world
         .spawn((
             Player::default(),
@@ -149,7 +163,11 @@ fn spawn_test_ranged_ai(
         ranged: true,
     });
     world.entity_mut(weapon).insert(EquipSlot::HoldingRight);
-    let ammo = world
+    (actor, give_arrows(world, actor))
+}
+
+fn give_arrows(world: &mut World, actor: Entity) -> Entity {
+    world
         .spawn((
             ItemOf(actor),
             ItemProperties {
@@ -158,8 +176,7 @@ fn spawn_test_ranged_ai(
             },
             TacticalItemQuantity::default(),
         ))
-        .id();
-    (actor, ammo)
+        .id()
 }
 
 fn spawn_test_target(world: &mut World, side: TacticalCombatSide, position: Vec3) -> Entity {
@@ -181,6 +198,7 @@ fn spawn_test_target(world: &mut World, side: TacticalCombatSide, position: Vec3
 /// tests drive the bot's behaviour-tree decisions directly.
 fn bot_app() -> App {
     let mut app = App::new();
+    super::register_tree_source(&mut app);
     app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
         .insert_resource(Time::<()>::default())
         .init_resource::<TacticalCombatConfig>()
@@ -190,6 +208,7 @@ fn bot_app() -> App {
         .add_plugins(BotPlugin)
         .register_required_components::<Player, crate::control::AgentState>()
         .add_systems(Update, assign_fixture_targets);
+    super::trees::finish_loading_bot_trees(app.world_mut()).unwrap();
     app
 }
 
@@ -252,7 +271,7 @@ fn test_app() -> App {
 }
 
 fn spawn_bot(world: &mut World, tree: &str, side: TacticalCombatSide) -> Entity {
-    let behaviour = behaviour_in_world(world, tree).unwrap();
+    let behaviour = world.resource::<BotTrees>().behaviour(tree).unwrap();
     world
         .spawn((
             Player::default(),
@@ -469,6 +488,7 @@ fn ranged_ai_fires_then_falls_back_to_melee_when_ammo_is_exhausted() {
     let mut app = test_app();
     let (actor, ammo) = spawn_test_ranged_ai(
         app.world_mut(),
+        STANDARD_COMBAT_TREE,
         TacticalCombatSide::Enemy,
         Vec3::new(0.0, 0.0, 2.0),
     );

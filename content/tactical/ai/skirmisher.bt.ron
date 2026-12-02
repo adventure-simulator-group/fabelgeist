@@ -1,0 +1,77 @@
+// Skirmisher: a ranged fighter that would rather shoot than close. It closes
+// to 25 m and shoots from wherever it stands within that. An opponent
+// pressing within 8 m sends it running to the nearest spot behind an ally able
+// to screen it, no more than 10 m away, just off the ally's line so it can
+// shoot past the ally. One that closes within 2.5 m makes it draw its sidearm
+// (the bow moves to the off hand) and fight hand to hand until the opponent
+// is more than 4 m off, when it sheathes the sidearm and takes up the bow
+// again. Out of arrows, it fights with the sidearm.
+//
+// It dodges attacks seen from the front, and watches its own incapacitation
+// wheel like any fighter: winded, it backs off and rests; badly hurt
+// (fatigue aside), it runs and then yields.
+(root: {
+    "ParallelNode": (success: All, failure: Fixed(0), evaluation: Strict),
+    "children": [
+        { "RecoverToUprightNode": () },
+        { "RaiseGuardNode": (stance: WhileEngaged) },
+        { "ReactiveDefenseNode": (requires_facing: true, dodge: Configured) },
+        // Fight while able; otherwise (incapacitated or yielded) hold still.
+        { "LoopNode": (), "children": [{
+            "SequenceNode": (),
+            "children": [
+                { "WhileNode": (status: Success), "children": [
+                    { "IsAbleToFightNode": () },
+                    { "ConditionNode": (), "children": [
+                        { "AcquireTargetNode": () },
+                        { "WhileNode": (status: Success), "children": [
+                            { "IsTargetStillChosenNode": () },
+                            { "ParallelNode": (success: All, failure: Fixed(0), evaluation: Strict), "children": [
+                                { "FaceTargetNode": () },
+                                { "LoopNode": (), "children": [{
+                                    "SequenceNode": (),
+                                    "children": [
+                                        { "AssessNode": () },
+                                        { "WhileNode": (status: Success), "children": [
+                                            { "HoldsInitiativeNode": () },
+                                            // One decision per frame, in
+                                            // priority order.
+                                            { "FallbackNode": (), "children": [
+                                                { "SubtreeNode": (source: Path("ai://routines/self_preservation.bt.ron")) },
+                                                // Hand to hand: drawn within
+                                                // 2.5 m, kept within 4 m.
+                                                { "SequenceNode": (), "children": [
+                                                    { "FallbackNode": (), "children": [
+                                                        { "IsTargetWithinNode": (metres: 2.5) },
+                                                        { "SequenceNode": (), "children": [
+                                                            { "IsWieldingNode": (weapon: Sidearm) },
+                                                            { "IsTargetWithinNode": (metres: 4.0) },
+                                                        ] },
+                                                    ] },
+                                                    { "SubtreeNode": (source: Path("ai://routines/close_quarters.bt.ron")) },
+                                                ] },
+                                                // Pressed with arrows to shoot:
+                                                // get behind an ally.
+                                                { "SequenceNode": (), "children": [
+                                                    { "HasArrowsNode": () },
+                                                    { "IsTargetWithinNode": (metres: 8.0) },
+                                                    { "FallBackToAlliesNode": (screen_metres: 2.5, clearance_metres: 0.9, farthest_metres: 10.0, toward_target_degrees: 60.0, arrive_metres: 1.0, until_within_metres: 2.5, longest: (secs: 4, nanos: 0)) },
+                                                ] },
+                                                { "SubtreeNode": (source: Path("ai://routines/skirmish_shot.bt.ron")) },
+                                                // Out of arrows.
+                                                { "SubtreeNode": (source: Path("ai://routines/close_quarters.bt.ron")) },
+                                                { "SubtreeNode": (source: Path("ai://routines/melee_exchange.bt.ron")) },
+                                            ] },
+                                        ] },
+                                    ],
+                                }] },
+                            ] },
+                        ] },
+                        { "HoldStillNode": () },
+                    ] },
+                ] },
+                { "HoldStillNode": () },
+            ],
+        }] },
+    ],
+})

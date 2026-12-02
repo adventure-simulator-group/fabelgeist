@@ -1,0 +1,12 @@
+// One melee decision with the weapon in hand: guard against a strike seen
+// coming, strike when in range, back off and yield when no strike is
+// possible, and otherwise close to striking measure.
+(root: {
+    "FallbackNode": (),
+    "children": [
+        { "SubtreeNode": (source: Path("ai://routines/guard_reaction.bt.ron")) },
+        { "SubtreeNode": (source: Path("ai://routines/melee_attack.bt.ron")) },
+        { "SubtreeNode": (source: Path("ai://routines/melee_unavailable.bt.ron")) },
+        { "StepToMeleeMeasureNode": () },
+    ],
+})

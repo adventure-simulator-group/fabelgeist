@@ -65,12 +65,38 @@ tree from `content/tactical/ai/`, the same tree ordinary mission enemies run.
 The decision chooses whom to engage; the tree decides how to fight that target.
 An order or stop restarts the tree, and switching to direct control stops it.
 
+Trees are `kisya_edbt` assets. The server registers `content/tactical/ai/` as
+the `ai://` asset source and loads every tree in it at startup; a tree that
+fails to load stops the server, and bots start only once all trees have
+loaded. Reusable routines, such as self-preservation, a melee exchange, or a
+ranged attack, live in `content/tactical/ai/routines/`. A tree runs one
+through `SubtreeNode`, for example
+`{ "SubtreeNode": (source: Path("ai://routines/self_preservation.bt.ron")) }`.
+
+Enemy fixtures in `assets/tactical-enemies/` choose each enemy's tree and
+equipment. Besides worn and held `loadout` items, an enemy may list
+`sheathed` sidearms, which hang at its hips on a belt, and `carried` stacks
+such as arrows. The `skirmishers` fixture pairs two melee fighters with two
+archers running `skirmisher.bt.ron`. An archer closes to 25 m, the longest
+ranged standoff, and shoots from wherever it stands within that. Pressed
+within 8 m, it runs to the nearest spot screened by a melee ally: 2.5 m
+behind the ally as seen from the opponent, no more than 10 m from the archer,
+and not reached by running toward the opponent. The spot lies just off the
+line between that ally and its opponent, so its shots pass the ally with
+0.9 m to spare. Within 2.5 m, it moves its bow to the off hand,
+draws its sheathed sidearm, and fights until the opponent is more than 4 m
+away. It then sheathes the sidearm and takes up the bow again.
+
+The `archer-range` fixture is the same group with both melee fighters on
+`passive.bt.ron`. They never attack, yet still screen the archers, so a
+player can try each range against the archers without being cut down.
+
 The combat trees also watch the fighter's own incapacitation wheel. A winded
 fighter backs off, lowers its guard and rests before returning. A badly hurt
 one, counting harm other than fatigue, runs and then yields, dropping its
 equipment; it breaks sooner when no ally on its side is still fighting. A
-fleeing character steers itself, so navigation does not route it back toward
-its target.
+fleeing character, or one falling back behind an ally, steers itself, so
+navigation does not route it back toward its target.
 
 A joining player stays out of enemy perception until its client reports
 `SceneReady`, so enemies do not fight someone still loading the scene.

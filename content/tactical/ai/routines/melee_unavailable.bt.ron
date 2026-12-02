@@ -1,0 +1,10 @@
+// No melee attack is possible at all (a disabled weapon arm): back away, then
+// give up the fight. Fails while a melee attack remains possible.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "MeleeStrikeUnavailableNode": () },
+        { "WithdrawNode": (duration: (secs: 1, nanos: 0)) },
+        { "YieldNode": () },
+    ],
+})

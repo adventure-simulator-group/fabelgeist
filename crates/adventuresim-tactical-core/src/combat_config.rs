@@ -207,6 +207,12 @@ pub struct RangedAuthorityConfig {
     pub completion_allowance_seconds: AnimationElapsed,
     pub range_latency_tolerance_metres: f32,
     pub aim_half_angle_degrees: f32,
+    /// Standard deviation of a fit shooter's aim error, in degrees, both
+    /// across and up-and-down.
+    pub aim_spread_degrees: f32,
+    /// The same for a fully incapacitated shooter; impairment in between
+    /// widens the spread in proportion.
+    pub incapacitated_aim_spread_degrees: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -433,6 +439,8 @@ impl TacticalCombatConfig {
             authority.melee.lunge_quickstep_threshold_metres,
             authority.ranged.range_latency_tolerance_metres,
             authority.ranged.aim_half_angle_degrees,
+            authority.ranged.aim_spread_degrees,
+            authority.ranged.incapacitated_aim_spread_degrees,
             authority.impact.whole_body_velocity_scale,
         ];
         if !authority_values.into_iter().all(finite_nonnegative) {
@@ -443,6 +451,10 @@ impl TacticalCombatConfig {
         if authority.defense.roll_dodge_effectiveness > 1.0
             || authority.melee.windup_jitter_fraction > 1.0
             || authority.ranged.aim_half_angle_degrees > 180.0
+            || authority.ranged.aim_spread_degrees > 45.0
+            || authority.ranged.incapacitated_aim_spread_degrees > 45.0
+            || authority.ranged.incapacitated_aim_spread_degrees
+                < authority.ranged.aim_spread_degrees
             || authority.melee.completion_allowance_seconds.seconds() > 5.0
             || authority.ranged.completion_allowance_seconds.seconds() > 5.0
         {

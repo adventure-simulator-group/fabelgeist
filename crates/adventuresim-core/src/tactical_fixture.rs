@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 #[cfg(not(target_family = "wasm"))]
 use std::path::Path;
 
@@ -10,6 +11,10 @@ const ENEMY_FIXTURE_VERSION: u32 = 1;
 const MAX_ENEMY_FIXTURE_BYTES: u64 = 16 * 1024;
 const MAX_ENEMY_NAME_BYTES: usize = 64;
 const MAX_LOADOUT_ITEMS: usize = 64;
+/// The belt kit has two hip sheaths.
+const MAX_SHEATHED_WEAPONS: usize = 2;
+const MAX_CARRIED_ITEMS: usize = 16;
+const MAX_CARRIED_QUANTITY: u32 = 999;
 const BEHAVIOR_TREE_EXTENSION: &str = ".bt.ron";
 
 /// A versioned standalone tactical roster. Environment inputs are intentionally
@@ -28,6 +33,12 @@ pub struct TacticalEnemySpec {
     pub behavior_tree: BehaviorTreeFile,
     pub add_basic_clothing: bool,
     pub loadout: Vec<TacticalEnemyItem>,
+    /// Sheathable weapons worn sheathed at the hips on a belt, ready to draw.
+    #[serde(default)]
+    pub sheathed: Vec<String>,
+    /// Items carried unequipped, such as arrows.
+    #[serde(default)]
+    pub carried: Vec<TacticalEnemyCarriedItem>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -35,6 +46,13 @@ pub struct TacticalEnemySpec {
 pub struct TacticalEnemyItem {
     pub item_id: String,
     pub slot: LoadoutSlot,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TacticalEnemyCarriedItem {
+    pub item_id: String,
+    pub quantity: NonZeroU32,
 }
 
 /// File name of a behaviour tree in `content/tactical/ai/`, such as
@@ -147,18 +165,63 @@ impl TacticalEnemyFixture {
                     enemy.name
                 ));
             }
-            for item in &enemy.loadout {
-                if item.item_id.is_empty()
-                    || !item.item_id.bytes().all(|byte| {
-                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
-                    })
-                {
-                    return Err(format!(
-                        "enemy '{}' has invalid item ID '{}'",
-                        enemy.name, item.item_id
-                    ));
-                }
+            enemy.validate_items()?;
+        }
+        Ok(())
+    }
+}
+
+impl TacticalEnemySpec {
+    fn validate_items(&self) -> Result<(), String> {
+        if self.sheathed.len() > MAX_SHEATHED_WEAPONS {
+            return Err(format!(
+                "enemy '{}' sheathes more than {MAX_SHEATHED_WEAPONS} weapons",
+                self.name
+            ));
+        }
+        if self.carried.len() > MAX_CARRIED_ITEMS {
+            return Err(format!(
+                "enemy '{}' carries more than {MAX_CARRIED_ITEMS} item stacks",
+                self.name
+            ));
+        }
+        let item_ids = self
+            .loadout
+            .iter()
+            .map(|item| item.item_id.as_str())
+            .chain(self.sheathed.iter().map(String::as_str))
+            .chain(self.carried.iter().map(|item| item.item_id.as_str()));
+        for item_id in item_ids {
+            if item_id.is_empty()
+                || !item_id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+            {
+                return Err(format!(
+                    "enemy '{}' has invalid item ID '{item_id}'",
+                    self.name
+                ));
             }
+        }
+        if let Some(weapon) = self
+            .sheathed
+            .iter()
+            .find(|weapon| !crate::item_catalog::is_sheathable_weapon(weapon))
+        {
+            return Err(format!(
+                "enemy '{}' cannot sheathe '{weapon}', which is not a sheathable weapon",
+                self.name
+            ));
+        }
+        if let Some(item) = self
+            .carried
+            .iter()
+            .find(|item| item.quantity.get() > MAX_CARRIED_QUANTITY)
+        {
+            return Err(format!(
+                "enemy '{}' carries more than {MAX_CARRIED_QUANTITY} of '{}'",
+                self.name, item.item_id
+            ));
         }
         Ok(())
     }

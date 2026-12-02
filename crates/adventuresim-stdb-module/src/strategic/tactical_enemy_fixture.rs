@@ -38,6 +38,16 @@ fn configure_tactical_enemy_fixture(
         if enemy.add_basic_clothing {
             crate::character::add_and_equip_basic_clothing(ctx, character_id)?;
         }
+        let sheathed = enemy
+            .sheathed
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        crate::character::sheathe_development_sidearms(ctx, character_id, &sheathed)?;
+        for item in &enemy.carried {
+            crate::item::add_inventory_item(ctx, character_id, &item.item_id, item.quantity.get())
+                .ok_or_else(|| format!("Failed to add carried {}", item.item_id))?;
+        }
     }
     Ok(())
 }

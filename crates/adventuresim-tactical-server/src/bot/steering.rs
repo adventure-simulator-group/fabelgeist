@@ -30,6 +30,12 @@ pub(crate) struct BotSteering {
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub(crate) struct Fleeing;
 
+/// A bot running back behind an ally to be screened from its target. It
+/// sprints with its guard lowered, and navigation leaves its movement alone
+/// instead of routing it back toward its target.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub(crate) struct FallingBack;
+
 /// A bot catching its breath. It stands with its guard lowered, so its rest is
 /// visible.
 #[derive(Component, Debug, Default, Clone, Copy)]
@@ -80,6 +86,7 @@ type SteeredBots<'w, 's> = Query<
         Option<&'static AgentState>,
         Option<&'static ThreatMemory>,
         Has<Fleeing>,
+        Has<FallingBack>,
         Has<Resting>,
         Has<IncomingStrike>,
     ),
@@ -97,6 +104,7 @@ fn apply_bot_steering(mut bots: SteeredBots, positions: Query<&Transform>) {
         agent,
         memory,
         fleeing,
+        falling_back,
         resting,
         threatened,
     ) in &mut bots
@@ -111,7 +119,8 @@ fn apply_bot_steering(mut bots: SteeredBots, positions: Query<&Transform>) {
             SkeletonAction::Attack | SkeletonAction::Block
         );
         // A strike on its way overrides closing in: the guard stays up.
-        let closing = fleeing
+        let running = fleeing || falling_back;
+        let closing = running
             || !acting
                 && !threatened
                 && agent
@@ -120,7 +129,7 @@ fn apply_bot_steering(mut bots: SteeredBots, positions: Query<&Transform>) {
                     .is_some_and(|target| {
                         target.translation.distance(transform.translation) > CLOSING_DISTANCE_METRES
                     });
-        let next_pace = if fleeing {
+        let next_pace = if running {
             MovementPace::Sprint
         } else if closing {
             MovementPace::Jog

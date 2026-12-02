@@ -1,15 +1,32 @@
-//! Behaviour-tree files that drive server-controlled combatants.
+//! Behaviour-tree assets that drive server-controlled combatants.
 //!
-//! Trees are RON files in `content/tactical/ai/`, named by enemy fixtures
-//! (`behavior_tree: always_dodge.bt.ron`). The server parses and validates
-//! every tree it can spawn at startup, so spawning only looks trees up and a
-//! broken file stops the server before the mission begins.
+//! Trees are RON files under `content/tactical/ai/`, served to the
+//! [`AssetServer`] through the `ai://` asset source and parsed by
+//! `kisya_edbt`'s tree loader. Enemy fixtures name a top-level tree
+//! (`behavior_tree: always_dodge.bt.ron`); trees share routines from
+//! `routines/` through `SubtreeNode`, referenced as
+//! `Path("ai://routines/<name>.bt.ron")`.
+//!
+//! The server loads every tree in the directory at startup, so a subtree is
+//! always resident when a `SubtreeNode` looks it up. A tree that fails to
+//! load, or that runs a subtree path naming no tree in the directory, stops
+//! the server before the mission begins. Characters spawn, and bots start,
+//! only once every tree has loaded.
 
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
-use bevy::reflect::TypeRegistryArc;
-use kisya_edbt::core::tree::BehaviourTree;
-use serde::de::DeserializeSeed;
+use bevy::asset::{
+    AssetPath, LoadState, handle_internal_asset_events,
+    io::{AssetSourceBuilder, AssetSourceId},
+};
+use kisya_edbt::{
+    core::tree::BehaviourTree,
+    leaf::subtree::{SubtreeNode, SubtreeSource},
+};
 
 use super::*;
 
@@ -17,95 +34,223 @@ use super::*;
 pub(crate) const STANDARD_COMBAT_TREE: &str = "standard_combat.bt.ron";
 /// Tree for enemies that should stay inert (`--enemy-combat-scale-bps 0`).
 pub(crate) const PASSIVE_TREE: &str = "passive.bt.ron";
+/// Asset source that serves [`TREE_DIRECTORY`].
+const TREE_SOURCE: &str = "ai";
+/// Tree directory relative to the repository root.
 const TREE_DIRECTORY: &str = "content/tactical/ai";
-const TREE_EXTENSION: &str = "bt.ron";
+const TREE_EXTENSION: &str = ".bt.ron";
+/// How long a synchronous caller waits for the tree files to load.
+const BLOCKING_LOAD_TIMEOUT: Duration = Duration::from_secs(30);
+const BLOCKING_LOAD_POLL: Duration = Duration::from_millis(1);
 
-/// Parsed trees by file name.
+/// Every tree in [`TREE_DIRECTORY`], by path relative to it
+/// (`standard_combat.bt.ron`, `routines/self_preservation.bt.ron`).
 #[derive(Resource, Default)]
-pub(crate) struct BotTrees(HashMap<String, Handle<BehaviourTree>>);
+pub(crate) struct BotTrees {
+    trees: HashMap<String, Handle<BehaviourTree>>,
+    loaded: bool,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum BotTreeError {
-    #[error("behaviour tree {file} was not loaded at startup")]
-    NotLoaded { file: String },
-    #[error("could not read behaviour tree {path}: {source}")]
-    Read {
+    #[error("behaviour tree {file} does not exist in {TREE_DIRECTORY}")]
+    Unknown { file: String },
+    #[error("behaviour trees have not finished loading")]
+    NotLoaded,
+    #[error("could not list behaviour trees in {path}: {source}")]
+    List {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("behaviour tree {file} is not valid RON: {source}")]
-    Syntax {
-        file: String,
-        source: Box<ron::error::SpannedError>,
-    },
-    #[error("behaviour tree {file} does not deserialize: {source}")]
-    Deserialize {
-        file: String,
-        source: Box<ron::error::Error>,
-    },
-    #[error("behaviour tree {file} has invalid nodes:\n{diagnostics}")]
-    Validation { file: String, diagnostics: String },
+    #[error("behaviour tree {file} failed to load: {reason}")]
+    Load { file: String, reason: String },
+    #[error(
+        "behaviour tree {file} runs subtree {subtree}, which is not a tree in {TREE_DIRECTORY}"
+    )]
+    MissingSubtree { file: String, subtree: String },
+    #[error("behaviour trees did not finish loading within {BLOCKING_LOAD_TIMEOUT:?}")]
+    TimedOut,
 }
 
 impl BotTrees {
-    /// The `Behaviour` that runs a tree loaded at startup.
+    /// Whether every tree has loaded, so bots can start.
+    pub(crate) fn is_loaded(&self) -> bool {
+        self.loaded
+    }
+
+    /// The `Behaviour` that runs a loaded top-level tree.
     pub(crate) fn behaviour(&self, file: &str) -> Result<Behaviour, BotTreeError> {
-        self.0
+        if !self.loaded {
+            return Err(BotTreeError::NotLoaded);
+        }
+        self.trees
             .get(file)
             .map(|tree| Behaviour { tree: tree.clone() })
-            .ok_or_else(|| BotTreeError::NotLoaded {
+            .ok_or_else(|| BotTreeError::Unknown {
                 file: file.to_owned(),
             })
     }
 
-    fn load(
-        &mut self,
-        file: &str,
-        assets: &mut Assets<BehaviourTree>,
-        registry: &TypeRegistryArc,
-    ) -> Result<Behaviour, BotTreeError> {
-        if !self.0.contains_key(file) {
-            let tree = assets.add(parse_tree(file, registry)?);
-            self.0.insert(file.to_owned(), tree);
+    /// Starts loading every tree file, once.
+    fn start_loading(&mut self, server: &AssetServer) -> Result<(), BotTreeError> {
+        if !self.trees.is_empty() {
+            return Ok(());
         }
-        self.behaviour(file)
+        for file in list_trees(&tree_directory())? {
+            let path = AssetPath::from(file.clone()).with_source(AssetSourceId::from(TREE_SOURCE));
+            self.trees.insert(file, server.load::<BehaviourTree>(path));
+        }
+        Ok(())
+    }
+
+    /// Whether every tree has loaded; `Err` names the first that failed.
+    fn load_progress(&self, server: &AssetServer) -> Result<bool, BotTreeError> {
+        let mut complete = true;
+        for (file, handle) in &self.trees {
+            match server.load_state(handle) {
+                LoadState::Loaded => {}
+                LoadState::Failed(error) => {
+                    return Err(BotTreeError::Load {
+                        file: file.clone(),
+                        reason: error.to_string(),
+                    });
+                }
+                LoadState::NotLoaded | LoadState::Loading => complete = false,
+            }
+        }
+        Ok(complete)
+    }
+
+    /// Checks that every `SubtreeNode` path names a tree in the directory:
+    /// at run time a missing subtree would only fail its branch.
+    fn check_subtrees(&self, assets: &Assets<BehaviourTree>) -> Result<(), BotTreeError> {
+        for (file, handle) in &self.trees {
+            let Some(tree) = assets.get(handle) else {
+                continue;
+            };
+            let root = tree.get_root_id();
+            let nodes = std::iter::once(root).chain(tree.iter_descendants_id(root));
+            for node in nodes.filter_map(|id| tree.get_node(id)) {
+                let Some(SubtreeNode {
+                    source: SubtreeSource::Path(path),
+                }) = node.downcast::<SubtreeNode>()
+                else {
+                    continue;
+                };
+                let in_directory = *path.source() == AssetSourceId::from(TREE_SOURCE)
+                    && self
+                        .trees
+                        .contains_key(&path.path().to_string_lossy().replace('\\', "/"));
+                if !in_directory {
+                    return Err(BotTreeError::MissingSubtree {
+                        file: file.clone(),
+                        subtree: path.to_string(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 }
 
-/// Loads the fallback trees and every tree the enemy fixture names.
-pub(super) fn preload_bot_trees(world: &mut World) -> Result {
-    let fixture_trees: Vec<String> = world
-        .get_resource::<crate::Args>()
+/// Registers the `ai://` asset source. Must run before `AssetPlugin` is
+/// added.
+pub(crate) fn register_tree_source(app: &mut App) {
+    let directory = tree_directory();
+    app.register_asset_source(
+        TREE_SOURCE,
+        AssetSourceBuilder::platform_default(&directory.to_string_lossy(), None),
+    );
+}
+
+/// Starts loading every tree, after checking that the fallback trees and
+/// every tree the enemy fixture names exist.
+pub(super) fn load_bot_trees(
+    server: Res<AssetServer>,
+    mut trees: ResMut<BotTrees>,
+    args: Option<Res<crate::Args>>,
+) -> Result {
+    trees.start_loading(&server)?;
+    let fixture_trees = args
+        .as_deref()
         .and_then(|args| args.enemy_fixture.as_ref())
-        .map(|fixture| {
-            fixture
-                .enemies()
-                .iter()
-                .map(|enemy| enemy.behavior_tree.as_str().to_owned())
-                .collect()
-        })
-        .unwrap_or_default();
+        .into_iter()
+        .flat_map(|fixture| fixture.enemies())
+        .map(|enemy| enemy.behavior_tree.as_str());
     for file in [STANDARD_COMBAT_TREE, PASSIVE_TREE]
         .into_iter()
-        .chain(fixture_trees.iter().map(String::as_str))
+        .chain(fixture_trees)
     {
-        behaviour_in_world(world, file)?;
+        if !trees.trees.contains_key(file) {
+            return Err(BotTreeError::Unknown {
+                file: file.to_owned(),
+            }
+            .into());
+        }
     }
     Ok(())
 }
 
-/// The `Behaviour` that runs `file`, loading the tree if needed.
-pub(crate) fn behaviour_in_world(world: &mut World, file: &str) -> Result<Behaviour, BotTreeError> {
-    let registry = world.resource::<AppTypeRegistry>().0.clone();
+/// Marks the trees loaded once all are; stops the server if any fails.
+pub(super) fn track_bot_tree_loads(
+    server: Res<AssetServer>,
+    assets: Res<Assets<BehaviourTree>>,
+    mut trees: ResMut<BotTrees>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if trees.loaded {
+        return;
+    }
+    let progress = trees
+        .load_progress(&server)
+        .and_then(|complete| match complete {
+            true => trees.check_subtrees(&assets).map(|()| true),
+            false => Ok(false),
+        });
+    match progress {
+        Ok(true) => {
+            trees.loaded = true;
+            info!(count = trees.trees.len(), "behaviour trees loaded");
+        }
+        Ok(false) => {}
+        Err(error) => {
+            error!(%error, "stopping: a behaviour tree is invalid");
+            exit.write(AppExit::error());
+        }
+    }
+}
+
+/// Finishes loading the trees without running the app's schedules, for
+/// headless harnesses that must not advance simulated time before their
+/// first spawn.
+pub(crate) fn finish_loading_bot_trees(world: &mut World) -> Result<(), BotTreeError> {
     world.resource_scope(|world, mut trees: Mut<BotTrees>| {
-        let mut assets = world.resource_mut::<Assets<BehaviourTree>>();
-        trees.load(file, &mut assets, &registry)
-    })
+        trees.start_loading(world.resource::<AssetServer>())
+    })?;
+    let started = Instant::now();
+    loop {
+        handle_internal_asset_events(world);
+        let progress = world
+            .resource::<BotTrees>()
+            .load_progress(world.resource::<AssetServer>())?;
+        if progress {
+            world
+                .resource::<BotTrees>()
+                .check_subtrees(world.resource::<Assets<BehaviourTree>>())?;
+            world.resource_mut::<BotTrees>().loaded = true;
+            return Ok(());
+        }
+        if started.elapsed() > BLOCKING_LOAD_TIMEOUT {
+            return Err(BotTreeError::TimedOut);
+        }
+        std::thread::sleep(BLOCKING_LOAD_POLL);
+    }
 }
 
 /// Starts `file` on every bot restored from a world dump. Dumps keep which
 /// entities are bots, but not the tree each ran, so restored bots run the tree
-/// a fresh spawn would.
+/// a fresh spawn would. Dumps load during startup, so this waits for the
+/// trees.
 #[cfg(feature = "debug")]
 pub(crate) fn start_restored_bots(world: &mut World, file: &str) -> Result<(), BotTreeError> {
     let restored: Vec<Entity> = world
@@ -115,7 +260,8 @@ pub(crate) fn start_restored_bots(world: &mut World, file: &str) -> Result<(), B
     if restored.is_empty() {
         return Ok(());
     }
-    let tree = behaviour_in_world(world, file)?.tree;
+    finish_loading_bot_trees(world)?;
+    let tree = world.resource::<BotTrees>().behaviour(file)?.tree;
     for bot in restored {
         world.entity_mut(bot).insert((
             super::mission_enemy_control(),
@@ -125,35 +271,54 @@ pub(crate) fn start_restored_bots(world: &mut World, file: &str) -> Result<(), B
     Ok(())
 }
 
-fn parse_tree(file: &str, registry: &TypeRegistryArc) -> Result<BehaviourTree, BotTreeError> {
-    let stem = file
-        .strip_suffix(TREE_EXTENSION)
-        .and_then(|stem| stem.strip_suffix('.'))
-        .unwrap_or(file);
-    let path = resolve_fixture_path(stem, TREE_DIRECTORY, TREE_EXTENSION);
-    let source =
-        std::fs::read_to_string(&path).map_err(|source| BotTreeError::Read { path, source })?;
-    let mut deserializer =
-        ron::de::Deserializer::from_str(&source).map_err(|source| BotTreeError::Syntax {
-            file: file.to_owned(),
-            source: Box::new(source),
+/// The tree directory, from the working directory when it holds the
+/// repository content and from the workspace otherwise. Absolute, because
+/// asset sources otherwise resolve against the executable's directory.
+fn tree_directory() -> PathBuf {
+    let relative = Path::new(TREE_DIRECTORY);
+    let directory = if relative.is_dir() {
+        relative.to_path_buf()
+    } else {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(relative)
+    };
+    std::path::absolute(&directory).unwrap_or(directory)
+}
+
+/// Every tree file below `directory`, as `/`-separated relative paths.
+fn list_trees(directory: &Path) -> Result<Vec<String>, BotTreeError> {
+    let mut files = Vec::new();
+    let mut pending = vec![directory.to_path_buf()];
+    while let Some(current) = pending.pop() {
+        let entries = std::fs::read_dir(&current).map_err(|source| BotTreeError::List {
+            path: current.clone(),
+            source,
         })?;
-    let tree = BehaviourTreeDeserializer::new(registry)
-        .deserialize(&mut deserializer)
-        .map_err(|source| BotTreeError::Deserialize {
-            file: file.to_owned(),
-            source: Box::new(source),
-        })?;
-    let diagnostics = tree.validate(&registry.read());
-    if diagnostics.is_empty() {
-        return Ok(tree);
+        for entry in entries {
+            let path = entry
+                .map_err(|source| BotTreeError::List {
+                    path: current.clone(),
+                    source,
+                })?
+                .path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let Ok(relative) = path.strip_prefix(directory) else {
+                continue;
+            };
+            let file = relative
+                .components()
+                .map(|component| component.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            if file.ends_with(TREE_EXTENSION) {
+                files.push(file);
+            }
+        }
     }
-    Err(BotTreeError::Validation {
-        file: file.to_owned(),
-        diagnostics: diagnostics
-            .iter()
-            .map(|item| format!("{}: {}", item.format_path_one_line(&tree), item.error))
-            .collect::<Vec<_>>()
-            .join("\n"),
-    })
+    files.sort();
+    Ok(files)
 }

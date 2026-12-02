@@ -1,0 +1,10 @@
+// A strike the combatant recognises in time: guard against it, then reassess
+// before its own next attack. Fails when no strike is seen coming.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "RecognizesIncomingStrikeNode": () },
+        { "GuardAgainstIncomingStrikeNode": () },
+        { "AssessNode": () },
+    ],
+})
