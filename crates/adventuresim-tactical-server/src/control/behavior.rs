@@ -3,10 +3,6 @@
 use super::perception::perceive;
 use super::*;
 
-// Wait until the body is within 30 degrees of the next path segment before
-// advancing in guard, so pursuit does not begin as a sideways run.
-const PURSUIT_FORWARD_ALIGNMENT: f32 = 0.866_025_4;
-
 type BehaviorActors<'w, 's> = Query<
     'w,
     's,
@@ -474,16 +470,6 @@ fn drive_navigation(
         return Ok(RouteProgress::Travelling);
     }
     look.yaw = (-direction.x).atan2(-direction.y);
-    let forward = transform.rotation * Vec3::NEG_Z;
-    let aligned = forward
-        .xz()
-        .normalize_or_zero()
-        .dot(direction.normalize_or_zero())
-        >= PURSUIT_FORWARD_ALIGNMENT;
-    movement.0 = if matches!(agent.decision, BehaviorDecision::Engage { .. }) && !aligned {
-        None
-    } else {
-        Some(Vec2::Y)
-    };
+    movement.0 = Some(Vec2::Y);
     Ok(RouteProgress::Travelling)
 }

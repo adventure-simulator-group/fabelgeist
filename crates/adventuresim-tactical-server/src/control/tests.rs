@@ -92,7 +92,7 @@ fn indirect_guard_tracks_engagement_and_returns_to_travel() {
 }
 
 #[test]
-fn combat_pursuit_turns_toward_the_route_before_advancing() {
+fn combat_pursuit_faces_the_route_while_advancing() {
     let mut app = app();
     wait_for_navigation(&mut app);
     let actor = character(
@@ -118,22 +118,6 @@ fn combat_pursuit_turns_toward_the_route_before_advancing() {
     app.update();
     let look = app.world().get::<CharacterLook>(actor).unwrap();
     assert!((Quat::from_rotation_y(look.yaw) * Vec3::NEG_Z).dot(Vec3::X) > 0.99);
-    assert_eq!(
-        app.world()
-            .get::<AuthoritativeMovementIntent>(actor)
-            .unwrap()
-            .0,
-        None
-    );
-    app.world_mut()
-        .get_mut::<Transform>(actor)
-        .unwrap()
-        .rotation = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
-    app.world_mut()
-        .get_mut::<AuthoritativeMovementIntent>(actor)
-        .unwrap()
-        .0 = Some(Vec2::Y);
-    app.update();
     assert_eq!(
         app.world()
             .get::<AuthoritativeMovementIntent>(actor)
