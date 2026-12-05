@@ -134,12 +134,11 @@ design/principles.md. Retain here only its consequence for wiki prose.
 
 ## Conventions
 
-By default, we follow
+We follow
 [Wikipedia's Manual of Style](https://en.wikipedia.org/wiki/Wikipedia:Manual_of_Style)
-for prose and
+for prose conventions and
 [Google's Markdown style guide](https://google.github.io/styleguide/docguide/style.html)
-for source-formatting conventions. Where this page contradicts those sources,
-this page takes precedence.
+for source-formatting conventions, except where this page contradicts those sources.
 
 In particular, unlike Wikipedia, the *Fabelgeist* Wiki uses contractions,
 instructional and opinionated prose, rhetorical questions, and inline external
@@ -206,8 +205,5 @@ Your Coworker in our
     [LLMs](https://en.wikipedia.org/wiki/Large_language_model) have legitimate
     technical uses. We at *Fabelgeist* use them to assist with code,
     documentation of that code (including on this wiki), research,
-    organization, consistency checks, and (because we can't afford a human)
-    copyediting. These are legitimate technical uses. Creative writing,
-    copywriting, game design, and setting design aren't, really, at least not
-    while LLMs are bad at them. (Note that many human beings are also bad at
-    them. *Fabelgeist* is anti-slop, manmade or otherwise.)
+    organization, and consistency checks. These are legitimate technical uses.
+    Creative writing, copywriting, game design, and setting design aren't.
