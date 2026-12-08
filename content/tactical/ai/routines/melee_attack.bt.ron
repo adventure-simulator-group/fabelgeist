@@ -1,0 +1,12 @@
+// In striking range: strike, or hold measure if the strike cannot start.
+// Fails when the target is out of striking range.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "CanStartMeleeStrikeNode": () },
+        { "FallbackNode": (), "children": [
+            { "MeleeStrikeNode": () },
+            { "HoldStillNode": () },
+        ] },
+    ],
+})

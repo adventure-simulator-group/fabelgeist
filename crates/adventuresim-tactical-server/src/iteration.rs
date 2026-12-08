@@ -30,7 +30,7 @@ mod equipment;
 mod logging;
 
 use crate::{
-    bot::{BotPlugin, BotTreeError, MissionEnemy, STANDARD_COMBAT_TREE, trees::behaviour_in_world},
+    bot::{BotPlugin, BotTreeError, BotTrees, MissionEnemy, STANDARD_COMBAT_TREE},
     combat::CombatPlugin,
     equipment::TacticalEquipmentPlugin,
     player_projection::{
@@ -91,7 +91,7 @@ pub fn resolve_tactical_server_melee_duel(
     right: &MeleeIterationBuild,
     seed: Seed,
 ) -> Result<TacticalMeleeOutcome, TacticalDuelError> {
-    let mut app = tactical_iteration_app(seed);
+    let mut app = tactical_iteration_app(seed)?;
     wait_for_navigation(&mut app)?;
     let left_entity = spawn_combatant(
         app.world_mut(),
@@ -173,8 +173,9 @@ fn combatant_defeated(world: &World, entity: Entity) -> bool {
         || world.get::<crate::bot::CombatantYielded>(entity).is_some()
 }
 
-fn tactical_iteration_app(seed: Seed) -> App {
+fn tactical_iteration_app(seed: Seed) -> Result<App, BotTreeError> {
     let mut app = App::new();
+    crate::bot::register_tree_source(&mut app);
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin::default(),
@@ -228,7 +229,8 @@ fn tactical_iteration_app(seed: Seed) -> App {
         Collider::cuboid(40.0, 0.5, 40.0),
         Transform::from_xyz(0.0, -0.25, 0.0),
     ));
-    app
+    crate::bot::trees::finish_loading_bot_trees(app.world_mut())?;
+    Ok(app)
 }
 
 fn spawn_combatant(
@@ -237,7 +239,9 @@ fn spawn_combatant(
     side: TacticalCombatSide,
     position: Vec3,
 ) -> Result<Entity, BotTreeError> {
-    let behaviour = behaviour_in_world(world, STANDARD_COMBAT_TREE)?;
+    let behaviour = world
+        .resource::<BotTrees>()
+        .behaviour(STANDARD_COMBAT_TREE)?;
     let source = &build.combatant;
     let entity = world
         .spawn((
@@ -454,7 +458,7 @@ mod tests {
     #[test]
     fn fixed_step_advances_production_skeleton_projection() {
         let (john, opponents) = melee_iteration_roster().unwrap();
-        let mut app = tactical_iteration_app(fabelgeist_determinism::Seed::from_u64(1));
+        let mut app = tactical_iteration_app(fabelgeist_determinism::Seed::from_u64(1)).unwrap();
         let john_entity = spawn_combatant(
             app.world_mut(),
             &john,

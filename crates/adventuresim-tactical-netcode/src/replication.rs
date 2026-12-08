@@ -14,7 +14,7 @@ use bevy_replicon::{
 use crate::TACTICAL_TICK_HZ;
 use crate::message::{
     DebugDumpWorldRequest, DebugGameTimeScaleRequest, EquipmentActionRequest, JoinRequest,
-    PlayerInputRequest, ReconnectCapability, SceneReady, SceneVistaBundle,
+    MissileLoosed, PlayerInputRequest, ReconnectCapability, SceneReady, SceneVistaBundle,
     SuccessfulAttackResponse, TacticalCombatConfigSnapshot, TacticalOutcomeResponse,
 };
 
@@ -88,6 +88,7 @@ impl Plugin for AdventureSimulatorReplicationPlugin {
             .add_mapped_client_event::<crate::control::DirectActionRequest>(Channel::Ordered)
             .add_mapped_client_event::<EquipmentActionRequest>(Channel::Ordered)
             .add_mapped_server_event::<SuccessfulAttackResponse>(Channel::Ordered)
+            .add_mapped_server_event::<MissileLoosed>(Channel::Unreliable)
             .add_server_event::<TacticalOutcomeResponse>(Channel::Ordered);
 
         // Replicate compact static physics components for client diagnostics.

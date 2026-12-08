@@ -1,0 +1,22 @@
+// Self-preservation, read from the combatant's own incapacitation wheel.
+// Fails, so the caller moves on, while the combatant is fit to fight.
+//
+// Broken (badly hurt, fatigue aside; sooner when its side has no one else
+// still fighting): run, and once clear, give up the fight.
+//
+// Winded: give ground and rest, guard lowered, then return. It rests again
+// only once it has tired further since.
+(root: {
+    "FallbackNode": (),
+    "children": [
+        { "SequenceNode": (), "children": [
+            { "IsBrokenNode": (alone: 0.5, supported: 0.85) },
+            { "FleeNode": (safe_distance_metres: 12.0, longest: (secs: 6, nanos: 0)) },
+            { "YieldNode": () },
+        ] },
+        { "SequenceNode": (), "children": [
+            { "IsWindedNode": (at_least: 0.4, since_rest: 0.15) },
+            { "CatchBreathNode": (back_off: (secs: 2, nanos: 500000000), rest: (secs: 4, nanos: 0)) },
+        ] },
+    ],
+})

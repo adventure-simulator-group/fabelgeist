@@ -66,6 +66,8 @@ realtime_authority:
     completion_allowance_seconds: 1.0
     range_latency_tolerance_metres: 0.5
     aim_half_angle_degrees: 20.0
+    aim_spread_degrees: 1.5
+    incapacitated_aim_spread_degrees: 4.0
   impact:
     whole_body_velocity_scale: 1.93
     maximum_velocity_change_metres_per_second: 12.0
@@ -136,7 +138,7 @@ ai:
       long_weapon_measure_threshold_metres: 1.2
       melee_measure_reach_fraction: 0.7
       ranged_standoff_min_metres: 1.5
-      ranged_standoff_max_metres: 12.0
+      ranged_standoff_max_metres: 25.0
       ranged_standoff_slop_metres: 0.5
       ranged_reach_fraction: 0.5
     defense:

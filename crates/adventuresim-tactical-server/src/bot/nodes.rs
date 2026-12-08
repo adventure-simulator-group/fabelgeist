@@ -8,6 +8,8 @@
 //! - [`capability`]: open-ended behaviours that run alongside everything else.
 //! - [`engagement`]: choosing, tracking, and assessing an opponent.
 //! - [`ranged`] and [`melee`]: the attack decisions and attacks themselves.
+//! - [`weapon`]: changing weapons mid-fight.
+//! - [`self_preservation`]: resting, fleeing, and falling back behind allies.
 
 use std::time::Duration;
 
@@ -25,6 +27,7 @@ mod fallback;
 mod melee;
 mod ranged;
 mod self_preservation;
+mod weapon;
 
 type SteeringQuery<'w, 's> = Query<'w, 's, &'static mut BotSteering>;
 
@@ -38,6 +41,7 @@ impl Plugin for BotNodesPlugin {
         ranged::register(app);
         melee::register(app);
         self_preservation::register(app);
+        weapon::register(app);
     }
 }
 

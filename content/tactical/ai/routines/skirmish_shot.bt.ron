@@ -1,0 +1,19 @@
+// A skirmisher's shot: with arrows to spare, ready the ranged weapon
+// (sheathing the sidearm) and shoot. Within 25 m, the longest standoff
+// (`ranged_standoff_max_metres`), it shoots from where it stands rather than
+// backing away from an advancing target; farther off, it first closes to its
+// standoff distance. Fails without arrows.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "HasArrowsNode": () },
+        { "ReadyWeaponNode": (weapon: Ranged, handling: (secs: 0, nanos: 400000000), longest: (secs: 1, nanos: 0)) },
+        { "FallbackNode": (), "children": [
+            { "SequenceNode": (), "children": [
+                { "IsTargetWithinNode": (metres: 25.0) },
+                { "SubtreeNode": (source: Path("ai://routines/snap_shot.bt.ron")) },
+            ] },
+            { "SubtreeNode": (source: Path("ai://routines/ranged_attack.bt.ron")) },
+        ] },
+    ],
+})

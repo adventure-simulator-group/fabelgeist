@@ -1,0 +1,9 @@
+// Fighting hand to hand with a sidearm: draw it (a ranged weapon moves to the
+// off hand), then fight the melee exchange. Fails without a sidearm to draw.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "ReadyWeaponNode": (weapon: Sidearm, handling: (secs: 0, nanos: 400000000), longest: (secs: 1, nanos: 0)) },
+        { "SubtreeNode": (source: Path("ai://routines/melee_exchange.bt.ron")) },
+    ],
+})

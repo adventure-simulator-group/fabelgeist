@@ -72,6 +72,7 @@ mod equipment;
 mod hud;
 mod indirect_control;
 mod loading_screen;
+mod missiles;
 mod movement_audio;
 #[cfg(feature = "native-hud")]
 mod native_hud;

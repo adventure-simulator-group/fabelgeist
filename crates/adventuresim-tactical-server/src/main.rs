@@ -142,7 +142,7 @@ fn main() {
     } = inputs;
     let scene_vista_bundle = scene_setup::vista_bundle(&loaded_scene_input);
     let mut app = App::new();
-    app.insert_resource(combat_config);
+    bot::register_tree_source(app.insert_resource(combat_config));
     // Registered separately from Aeronet's session-despawn observer. The
     // reconnect snapshot is owned before either observer's commands apply, so
     // correctness does not depend on their registration order.

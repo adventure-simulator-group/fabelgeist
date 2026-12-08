@@ -1,0 +1,15 @@
+// Shooting the target with the readied ranged weapon: step into the standoff
+// band, then loose. Fails without a usable ranged weapon or arrows.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "CanShootTargetNode": () },
+        { "FallbackNode": (), "children": [
+            { "SequenceNode": (), "children": [
+                { "IsAtRangedStandoffNode": () },
+                { "RangedShotNode": () },
+            ] },
+            { "StepToRangedStandoffNode": () },
+        ] },
+    ],
+})

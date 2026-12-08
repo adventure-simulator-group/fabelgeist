@@ -1,0 +1,18 @@
+// Shield work, pressing the attack: in reach, work around to the flank,
+// strike, then wait behind the shield (a fighter in the middle of an attack
+// cannot block; the fresher it is, the shorter the wait); or hold if the
+// strike cannot start. Fails when the target is out of reach.
+(root: {
+    "SequenceNode": (),
+    "children": [
+        { "CanStartMeleeStrikeNode": () },
+        { "FlankTargetNode": (duration: (secs: 0, nanos: 600000000), goal: 0.25) },
+        { "FallbackNode": (), "children": [
+            { "SequenceNode": (), "children": [
+                { "MeleeStrikeNode": () },
+                { "HoldGuardNode": (rested: (secs: 0, nanos: 300000000), spent: (secs: 1, nanos: 500000000)) },
+            ] },
+            { "HoldStillNode": () },
+        ] },
+    ],
+})

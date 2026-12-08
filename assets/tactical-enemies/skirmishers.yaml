@@ -1,0 +1,48 @@
+version: 1
+enemies:
+  - name: Shield Bandit
+    behavior_tree: shield_counter.bt.ron
+    add_basic_clothing: true
+    loadout:
+      - { item_id: arming_cap, slot: head }
+      - { item_id: arming_doublet, slot: chest }
+      - { item_id: padded_chausses, slot: left_leg }
+      - { item_id: padded_chausses, slot: right_leg }
+      - { item_id: heater_shield, slot: left_hand }
+      - { item_id: arming_sword, slot: right_hand }
+
+  - name: Swordsman
+    behavior_tree: standard_combat.bt.ron
+    add_basic_clothing: true
+    loadout:
+      - { item_id: arming_cap, slot: head }
+      - { item_id: arming_doublet, slot: chest }
+      - { item_id: padded_chausses, slot: left_leg }
+      - { item_id: padded_chausses, slot: right_leg }
+      - { item_id: arming_sword, slot: right_hand }
+
+  - name: Archer Left
+    behavior_tree: skirmisher.bt.ron
+    add_basic_clothing: true
+    loadout:
+      - { item_id: arming_cap, slot: head }
+      - { item_id: arming_doublet, slot: chest }
+      - { item_id: padded_chausses, slot: left_leg }
+      - { item_id: padded_chausses, slot: right_leg }
+      - { item_id: self_bow, slot: right_hand }
+    sheathed: [messer]
+    carried:
+      - { item_id: arrow, quantity: 20 }
+
+  - name: Archer Right
+    behavior_tree: skirmisher.bt.ron
+    add_basic_clothing: true
+    loadout:
+      - { item_id: arming_cap, slot: head }
+      - { item_id: arming_doublet, slot: chest }
+      - { item_id: padded_chausses, slot: left_leg }
+      - { item_id: padded_chausses, slot: right_leg }
+      - { item_id: self_bow, slot: right_hand }
+    sheathed: [messer]
+    carried:
+      - { item_id: arrow, quantity: 20 }

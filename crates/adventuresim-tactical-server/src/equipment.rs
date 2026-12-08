@@ -9,18 +9,18 @@ use adventuresim_tactical_netcode::{
 use bevy::prelude::*;
 use std::collections::{HashMap, HashSet, VecDeque};
 
-mod attachment;
 use attachment::attachment_topology;
+use environment::EquipmentEnvironment;
+pub(crate) use lifecycle::{purge_equipment_lifecycle, reconnect_equipment_lifecycle};
+use transfer::transfer_slot;
+
+mod attachment;
 mod environment;
 mod fit;
 mod lifecycle;
+pub(crate) mod readiness;
 mod surrender;
 mod transfer;
-
-use transfer::transfer_slot;
-
-use environment::EquipmentEnvironment;
-pub(crate) use lifecycle::{purge_equipment_lifecycle, reconnect_equipment_lifecycle};
 
 const PICKUP_RANGE_M: f32 = 2.0;
 
@@ -32,7 +32,8 @@ impl Plugin for TacticalEquipmentPlugin {
             .init_resource::<LastEquipmentSequence>()
             .add_observer(queue_equipment_action)
             .add_observer(surrender::release_held_items_on_yield)
-            .add_systems(Update, process_equipment_actions);
+            .add_systems(Update, process_equipment_actions)
+            .add_plugins(readiness::plugin);
     }
 }
 

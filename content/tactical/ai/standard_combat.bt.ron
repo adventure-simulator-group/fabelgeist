@@ -39,49 +39,9 @@
                                             // One attack decision per frame,
                                             // in priority order.
                                             { "FallbackNode": (), "children": [
-                                                // Broken (badly hurt, fatigue aside; sooner when its side has no one
-                                                // else still fighting): run, and once clear, give up the fight.
-                                                { "SequenceNode": (), "children": [
-                                                    { "IsBrokenNode": (alone: 0.5, supported: 0.85) },
-                                                    { "FleeNode": (safe_distance_metres: 12.0, longest: (secs: 6, nanos: 0)) },
-                                                    { "YieldNode": () },
-                                                ] },
-                                                // Winded: give ground and rest, guard lowered, then return. It rests
-                                                // again only once it has tired further since.
-                                                { "SequenceNode": (), "children": [
-                                                    { "IsWindedNode": (at_least: 0.4, since_rest: 0.15) },
-                                                    { "CatchBreathNode": (back_off: (secs: 2, nanos: 500000000), rest: (secs: 4, nanos: 0)) },
-                                                ] },
-                                                { "SequenceNode": (), "children": [
-                                                    { "CanShootTargetNode": () },
-                                                    { "FallbackNode": (), "children": [
-                                                        { "SequenceNode": (), "children": [
-                                                            { "IsAtRangedStandoffNode": () },
-                                                            { "RangedShotNode": () },
-                                                        ] },
-                                                        { "StepToRangedStandoffNode": () },
-                                                    ] },
-                                                ] },
-                                                { "SequenceNode": (), "children": [
-                                                    { "RecognizesIncomingStrikeNode": () },
-                                                    { "GuardAgainstIncomingStrikeNode": () },
-                                                    { "AssessNode": () },
-                                                ] },
-                                                // In striking range: strike, or hold
-                                                // measure if the strike cannot start.
-                                                { "SequenceNode": (), "children": [
-                                                    { "CanStartMeleeStrikeNode": () },
-                                                    { "FallbackNode": (), "children": [
-                                                        { "MeleeStrikeNode": () },
-                                                        { "HoldStillNode": () },
-                                                    ] },
-                                                ] },
-                                                { "SequenceNode": (), "children": [
-                                                    { "MeleeStrikeUnavailableNode": () },
-                                                    { "WithdrawNode": (duration: (secs: 1, nanos: 0)) },
-                                                    { "YieldNode": () },
-                                                ] },
-                                                { "StepToMeleeMeasureNode": () },
+                                                { "SubtreeNode": (source: Path("ai://routines/self_preservation.bt.ron")) },
+                                                { "SubtreeNode": (source: Path("ai://routines/ranged_attack.bt.ron")) },
+                                                { "SubtreeNode": (source: Path("ai://routines/melee_exchange.bt.ron")) },
                                             ] },
                                         ] },
                                     ],

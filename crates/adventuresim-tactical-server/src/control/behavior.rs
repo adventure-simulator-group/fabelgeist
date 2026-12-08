@@ -247,8 +247,12 @@ type NavigatingActors<'w, 's> = Query<
         &'static mut CharacterLook,
         Option<&'static super::navigation::NavigationAgent>,
     ),
-    // A fleeing bot steers itself away; routing would turn it back.
-    Without<crate::bot::Fleeing>,
+    // A fleeing or falling-back bot steers itself; routing would turn it
+    // back.
+    (
+        Without<crate::bot::Fleeing>,
+        Without<crate::bot::FallingBack>,
+    ),
 >;
 
 #[expect(

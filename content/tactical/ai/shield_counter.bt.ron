@@ -40,57 +40,15 @@
                                         { "AssessNode": () },
                                         { "LoopUntilNode": (status: Success), "children": [
                                             { "FallbackNode": (), "children": [
-                                                // Block, then counter if the
-                                                // target is in reach.
-                                                { "SequenceNode": (), "children": [
-                                                    { "IsStrikeIncomingNode": () },
-                                                    { "BlockIncomingStrikeNode": () },
-                                                    { "FallbackNode": (), "children": [
-                                                        { "SequenceNode": (), "children": [
-                                                            { "CanStartMeleeStrikeNode": () },
-                                                            { "MeleeStrikeNode": () },
-                                                        ] },
-                                                        { "ConstNode": (status: Success) },
-                                                    ] },
-                                                ] },
-                                                // Broken (badly hurt, fatigue aside; sooner when its side has no one
-                                                // else still fighting): run, and once clear, give up the fight.
-                                                { "SequenceNode": (), "children": [
-                                                    { "IsBrokenNode": (alone: 0.5, supported: 0.85) },
-                                                    { "FleeNode": (safe_distance_metres: 12.0, longest: (secs: 6, nanos: 0)) },
-                                                    { "YieldNode": () },
-                                                ] },
-                                                // Winded: give ground and rest, guard lowered, then return. It rests
-                                                // again only once it has tired further since.
-                                                { "SequenceNode": (), "children": [
-                                                    { "IsWindedNode": (at_least: 0.4, since_rest: 0.15) },
-                                                    { "CatchBreathNode": (back_off: (secs: 2, nanos: 500000000), rest: (secs: 4, nanos: 0)) },
-                                                ] },
+                                                { "SubtreeNode": (source: Path("ai://routines/shield_block_counter.bt.ron")) },
+                                                { "SubtreeNode": (source: Path("ai://routines/self_preservation.bt.ron")) },
                                                 // A parried attack ends the
                                                 // exchange; reassess.
                                                 { "NotNode": (), "children": [
                                                     { "HoldsInitiativeNode": () },
                                                 ] },
-                                                // In reach: work around to the
-                                                // flank, strike, then wait
-                                                // behind the shield; or hold if
-                                                // the strike cannot start.
-                                                { "SequenceNode": (), "children": [
-                                                    { "CanStartMeleeStrikeNode": () },
-                                                    { "FlankTargetNode": (duration: (secs: 0, nanos: 600000000), goal: 0.25) },
-                                                    { "FallbackNode": (), "children": [
-                                                        { "SequenceNode": (), "children": [
-                                                            { "MeleeStrikeNode": () },
-                                                            { "HoldGuardNode": (rested: (secs: 0, nanos: 300000000), spent: (secs: 1, nanos: 500000000)) },
-                                                        ] },
-                                                        { "HoldStillNode": () },
-                                                    ] },
-                                                ] },
-                                                { "SequenceNode": (), "children": [
-                                                    { "MeleeStrikeUnavailableNode": () },
-                                                    { "WithdrawNode": (duration: (secs: 1, nanos: 0)) },
-                                                    { "YieldNode": () },
-                                                ] },
+                                                { "SubtreeNode": (source: Path("ai://routines/shield_press.bt.ron")) },
+                                                { "SubtreeNode": (source: Path("ai://routines/melee_unavailable.bt.ron")) },
                                                 // Closing in keeps the exchange
                                                 // going.
                                                 { "NotNode": (), "children": [

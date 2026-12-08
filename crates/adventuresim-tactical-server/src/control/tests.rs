@@ -6,6 +6,7 @@ use std::time::Duration;
 
 fn app() -> App {
     let mut app = App::new();
+    crate::bot::register_tree_source(&mut app);
     app.add_plugins((
         MinimalPlugins,
         TransformPlugin,
@@ -26,6 +27,7 @@ fn app() -> App {
     ));
     app.finish();
     app.cleanup();
+    crate::bot::trees::finish_loading_bot_trees(app.world_mut()).unwrap();
     app
 }
 
@@ -180,8 +182,11 @@ fn character(app: &mut App, side: TacticalCombatSide, position: Vec3) -> Entity 
 }
 
 fn run_standard_combat(app: &mut App, actor: Entity) {
-    let behaviour =
-        crate::bot::trees::behaviour_in_world(app.world_mut(), STANDARD_COMBAT_TREE).unwrap();
+    let behaviour = app
+        .world()
+        .resource::<crate::bot::BotTrees>()
+        .behaviour(STANDARD_COMBAT_TREE)
+        .unwrap();
     app.world_mut().entity_mut(actor).insert(behaviour);
 }
 

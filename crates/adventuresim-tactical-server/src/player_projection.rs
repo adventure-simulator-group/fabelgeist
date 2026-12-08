@@ -423,6 +423,10 @@ pub(crate) fn spawn_connected_players(
     combat_config: Res<TacticalCombatConfig>,
     trees: Res<crate::bot::BotTrees>,
 ) -> Result {
+    // Rows wait in the subscription until enemies can be given their trees.
+    if !trees.is_loaded() {
+        return Ok(());
+    }
     let Some(terrain) = crate::scene_spawn::authoritative_terrain(&q_scene)? else {
         return Ok(());
     };

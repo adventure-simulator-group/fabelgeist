@@ -5,8 +5,10 @@ use bevy::ecs::{entity::MapEntities, system::SystemParam};
 
 use super::incoming_strike::{IncomingStrike, strike_pending_against};
 use super::offense::FlankPosition;
+use super::screen::{ScreenRule, yaw_along};
 use super::*;
 use crate::combat::PendingMeleeContact;
+use crate::equipment::readiness::ReadiedWeapon;
 
 /// A strike past half of its windup is treated as already landing; guarding
 /// against it no longer delays the bot's own initiative.
@@ -22,6 +24,9 @@ type BodyQuery<'w, 's> = Query<
         &'static SkeletonState,
     ),
 >;
+
+/// Combatants falling back or fleeing, who screen no one.
+type Retreating = Or<(With<Fleeing>, With<super::FallingBack>)>;
 
 type OpponentQuery<'w, 's> = Query<
     'w,
@@ -76,6 +81,7 @@ pub(super) struct BotSenses<'w, 's> {
     dimensions: Query<'w, 's, &'static CharacterDimensions>,
     colliders: Query<'w, 's, &'static Collider>,
     yielded: Query<'w, 's, (), With<CombatantYielded>>,
+    retreating: Query<'w, 's, (), Retreating>,
     combatants: Query<
         'w,
         's,
@@ -256,8 +262,78 @@ impl BotSenses<'_, '_> {
     pub(super) fn yaw_toward(&self, actor: Entity, target: Entity) -> Option<f32> {
         let (transform, ..) = self.bodies.get(actor).ok()?;
         let (target_transform, ..) = self.bodies.get(target).ok()?;
-        let offset = target_transform.translation.xz() - transform.translation.xz();
-        (offset.length_squared() > 0.0).then(|| (-offset.x).atan2(-offset.y))
+        yaw_along(target_transform.translation.xz() - transform.translation.xz())
+    }
+
+    /// Yaw that faces the planar `point` from `actor`, if they are apart.
+    pub(super) fn yaw_toward_point(&self, actor: Entity, point: Vec2) -> Option<f32> {
+        let (transform, ..) = self.bodies.get(actor).ok()?;
+        yaw_along(point - transform.translation.xz())
+    }
+
+    /// Planar distance from `actor` to `point`, in metres.
+    pub(super) fn distance_to_point(&self, actor: Entity, point: Vec2) -> Option<f32> {
+        let (transform, ..) = self.bodies.get(actor).ok()?;
+        Some(transform.translation.xz().distance(point))
+    }
+
+    /// Whether `actor` carries at least one arrow.
+    pub(super) fn carries_arrows(&self, actor: Entity) -> bool {
+        self.viewer.inventory.get(actor).has_item_id(ARROW_ID)
+    }
+
+    /// The weapon role of what `actor` holds in its main hand: any melee
+    /// weapon counts as a sidearm. `None` when unarmed or holding no weapon.
+    pub(super) fn wielded(&self, actor: Entity) -> Option<ReadiedWeapon> {
+        let view = self.viewer.get(actor).ok()?;
+        if view.weapon_is_ranged() {
+            Some(ReadiedWeapon::Ranged)
+        } else if !view.weapon_is_unarmed() && view.weapon_is_melee() {
+            Some(ReadiedWeapon::Sidearm)
+        } else {
+            None
+        }
+    }
+
+    /// The nearest place behind an ally, following `rule`, where `actor` is
+    /// screened from `threat`. Allies that cannot fight, are themselves
+    /// retreating, or wield ranged weapons screen no one. Equal distances
+    /// resolve by ally identity.
+    pub(super) fn screen_from(
+        &self,
+        actor: Entity,
+        threat: Entity,
+        rule: &ScreenRule,
+    ) -> Option<Vec2> {
+        let (transform, side, ..) = self.bodies.get(actor).ok()?;
+        let (threat_transform, ..) = self.bodies.get(threat).ok()?;
+        let actor_position = transform.translation.xz();
+        self.combatants
+            .iter()
+            .filter(|(ally, ally_side, state)| {
+                *ally != actor
+                    && *ally_side == side
+                    && !state.is_incapacitated()
+                    && !self.yielded.contains(*ally)
+                    && !self.retreating.contains(*ally)
+                    && self.wielded(*ally) != Some(ReadiedWeapon::Ranged)
+            })
+            .filter_map(|(ally, ..)| {
+                let (ally_transform, ..) = self.bodies.get(ally).ok()?;
+                let position = rule.position(
+                    actor_position,
+                    threat_transform.translation.xz(),
+                    ally_transform.translation.xz(),
+                )?;
+                Some((ally, position))
+            })
+            .min_by(|(a, a_position), (b, b_position)| {
+                actor_position
+                    .distance_squared(*a_position)
+                    .total_cmp(&actor_position.distance_squared(*b_position))
+                    .then_with(|| a.to_bits().cmp(&b.to_bits()))
+            })
+            .map(|(_, position)| position)
     }
 }
 

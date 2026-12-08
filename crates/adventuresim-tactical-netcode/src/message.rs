@@ -366,6 +366,21 @@ pub struct RangedActionRequest {
     pub target: Option<Entity>,
 }
 
+/// A missile, such as an arrow, loosed by a ranged attack, so clients can show
+/// it fly. The server has already resolved the shot; this carries only the
+/// flight, in world-space metres.
+#[derive(Debug, Clone, Copy, PartialEq, Event, Serialize, Deserialize, MapEntities)]
+pub struct MissileLoosed {
+    /// Where the missile leaves the bow.
+    pub from: Vec3,
+    /// Where it strikes its target, or where a miss is lost from view.
+    pub to: Vec3,
+    /// The character it strikes, whether or not it wounds; `None` when it
+    /// misses.
+    #[entities]
+    pub target: Option<Entity>,
+}
+
 #[cfg(test)]
 mod combat_action_mapping_tests {
     use super::{MeleeActionRequest, RangedActionRequest};
